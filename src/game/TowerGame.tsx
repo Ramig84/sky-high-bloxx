@@ -23,11 +23,12 @@ import { loadSettings, saveSettings, vibrate, vibratePattern } from "./settings"
 import { DISTRICT_MUSIC, ambienceFor, duck, setAmbience, setMusic, sfx, unlockAudio } from "./audio";
 import { advanceSwing, swingRate, advanceToLanding, classifyLanding, collapseIndex, integrateFall, landingReward, targetTowerSway, floorDifficulty, towerBalance } from "./motion";
 import confettiSrc from "@/assets/painted-confetti.webp";
-import dustSrc from "@/assets/landing-dust-poses.webp";
+import dustSrc from "@/assets/landing-dust-side.webp";
+import burstSrc from "@/assets/perfect-burst.webp";
 import windowGlowSrc from "@/assets/window-glow.webp";
 import { landingPitch } from "./audioMix";
-import { GameVfx, rainSurfaceHit, releaseRecoil } from "./gameVfx";
-import { advanceKick, dustAlpha, dustPose, freshKick, hapticPattern, landingKick, settleSquash, slipSkid, DUST_COLS, WINDOW_PANES, LIGHT_STEP, cascadeDepth, windowGlow } from "./impact";
+import { GameVfx, VFX, crackSpread, rainSurfaceHit, releaseRecoil } from "./gameVfx";
+import { advanceKick, freshKick, hapticPattern, landingKick, settleSquash, slipSkid, WINDOW_PANES, LIGHT_STEP, cascadeDepth, windowGlow } from "./impact";
 import contactSrc from "@/assets/painted-ground-contact.webp";
 import footingSrc from "@/assets/storybook-footing.webp";
 import { getImage } from "./preload";
@@ -62,10 +63,12 @@ const SWING = 0.42; // max swing angle (rad)
 const HOOK_GAP = 22;
 
 type Floor = { x: number; skin: number; swayAtLanding: number; width: number };
-type Faller = { x: number; y: number; vx: number; vy: number; rot: number; vr: number; skin: number; width?: number };
+type Faller = { x: number; y: number; vx: number; vy: number; rot: number; vr: number; skin: number; width?: number; age?: number; shed?: number; crack?: boolean };
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; chip: number; rot: number };
 type Hud = { score: number; floors: number; lives: number; combo: number; best: number; over: boolean; won: boolean; stars: number; coins: number; msg: string; msgKey: number };
 
+// Jagged break through a falling floor, normalised to its width and height (top to bottom).
+const CRACK = [[0.05, -0.52], [-0.06, -0.24], [0.07, 0.02], [-0.04, 0.27], [0.03, 0.52]] as const;
 const load = getImage;
 const ok = (i: HTMLImageElement) => i.complete && i.naturalWidth > 0;
 
@@ -209,13 +212,12 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
     const hook = load(hookSrc);
     const crane = load(craneSource(loadout.crane)), cloud = load(cloudSrc), bird = load(birdSrc);
     const confetti = load(confettiSrc);
-    const dust = load(dustSrc);
+    const dust = load(dustSrc), burst = load(burstSrc);
     const warmPigment = load(windowGlowSrc);
     // Window lamplight belongs to the district floor paintings only (shared pane layout).
     const lampGlow = !endless && !premiumBlock ? warmPigment : null;
     const litAt: (number | undefined)[] = [];
     let kick = freshKick();
-    const puffs: { x: number; y: number; age: number; w: number }[] = [];
     let settle = { i: -1, age: 1, slip: 0, dir: 0 };
     let lastBalance = "stable";
     const contact = load(contactSrc), footing = endless ? new Image() : load(footingSrc);
@@ -421,7 +423,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       setDropReleased(true);
       vibratePattern(hapticPattern("release"));
     };
-    api.current.restart = () => { vfx.clear(); puffs.length = 0; litAt.length = 0; settle = { i: -1, age: 1, slip: 0, dir: 0 }; kick = freshKick(); clockReset.current++; manualPaused.current = false; setPauseView(null); setRewardFailed(false); runGeneration.current++; setScoreStatus("idle"); collector.current?.clear(); previewCoins = 0; setCredited(0); setHud(h => ({ ...h, coins: 0 })); if (coinCounter.current) coinCounter.current.textContent = "0"; if (coinLabel.current) coinLabel.current.textContent = "RUN COINS"; ticket = startRun(daily ? "daily" : endless ? "endless" : "city", levelIndex); setZone(0); setToNext(floorsToNextZone(0)); best0 = s.best; spec = baseSpec; bw = BW * spec.width; wind = freshWind(); windDir = wind.direction; hazards = freshSpaceHazards(); s = fresh(); publish(); coach.current.begin(startCues(baseSpec, endless, coach.current.seen())); };
+    api.current.restart = () => { vfx.clear(); litAt.length = 0; settle = { i: -1, age: 1, slip: 0, dir: 0 }; kick = freshKick(); clockReset.current++; manualPaused.current = false; setPauseView(null); setRewardFailed(false); runGeneration.current++; setScoreStatus("idle"); collector.current?.clear(); previewCoins = 0; setCredited(0); setHud(h => ({ ...h, coins: 0 })); if (coinCounter.current) coinCounter.current.textContent = "0"; if (coinLabel.current) coinLabel.current.textContent = "RUN COINS"; ticket = startRun(daily ? "daily" : endless ? "endless" : "city", levelIndex); setZone(0); setToNext(floorsToNextZone(0)); best0 = s.best; spec = baseSpec; bw = BW * spec.width; wind = freshWind(); windDir = wind.direction; hazards = freshSpaceHazards(); s = fresh(); publish(); coach.current.begin(startCues(baseSpec, endless, coach.current.seen())); };
 
     api.current.revive = () => { if (!s.over || s.won || endless) return; s.over = false; s.lives = 1; s.combo = 0; s.shake = 0; if (!s.drop) s.held = true; publish("EXTRA LIFE!"); };
 
@@ -459,7 +461,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       const brokenMaterial = skins[gone[0]?.skin ?? 0];
       if (brokenMaterial) vfx.fracture(xs[first] ?? anchor, first * BH, gone[0]?.width ?? bw, dir, brokenMaterial);
       gone.forEach((f, k) => {
-        s.fallers.push({ x: xs[first + k] ?? f.x, y: (first + k) * BH + BH / 2, vx: dir * (60 + k * 20), vy: 0, rot: 0, vr: dir * (1.5 + k * 0.3), skin: f.skin, width: f.width });
+        s.fallers.push({ x: xs[first + k] ?? f.x, y: (first + k) * BH + BH / 2, vx: dir * (60 + k * 20), vy: 0, rot: 0, vr: dir * (1.5 + k * 0.3), skin: f.skin, width: f.width, age: -k * 0.05, shed: 0, crack: !endless });
       });
       syncSpace();
       // Lost floors reduce the preview, not the wallet. Retire their in-flight coins
@@ -467,6 +469,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       previewCoins = runReward({ perfects: s.perfects, floors: s.floors.length, endless, daily });
       if (coinCounter.current) collector.current?.reset(coinCounter.current, previewCoins);
       loseLife("COLLAPSE!");
+      s.shake = Math.min(24, 10 + gone.length * 3); // more lost floors, heavier shudder
       // Discard a pending release rather than judging it against a vanished surface.
       s.drop = null; s.held = true;
       s.nextSkin = s.floors.length ? s.nextSkin % 3 : 3;
@@ -482,7 +485,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       const kind = classifyLanding(off, bw, n === 0);
       const skin = s.nextSkin;
       if (kind === "miss") {
-        s.fallers.push({ x: d.x, y: topY() + BH / 2, vx: d.vx + Math.sign(off) * 80, vy: 0, rot: 0, vr: Math.sign(off) * 4, skin });
+        s.fallers.push({ x: d.x, y: topY() + BH / 2, vx: d.vx + Math.sign(off) * 80, vy: 0, rot: 0, vr: Math.sign(off) * 4, skin, age: 0, shed: 0.2 });
         loseLife("MISS!");
       } else {
         // Capture the visible contact and the current bend; cosmetic sway cannot inject drift.
@@ -511,7 +514,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
         s.combo = reward.combo; s.score += reward.points;
         if (s.score > s.best) { s.best = s.score; best0 = s.best; localStorage.setItem(bestKey, String(s.best)); }
         if (kind === "perfect") {
-          vfx.perfect(x, topY(), bw, s.combo, reward.points);
+          vfx.perfect(x, topY(), bw, s.combo, reward.points, BH);
           void sfx("drop", 0.55, landingPitch(s.floors.length - 1)); void sfx("perfect", 0.7, 1 + Math.min(s.combo, 8) * 0.04);
           duck("perfect");
           // Lamps catch from the landed floor downward; already-lit floors keep their glow.
@@ -524,7 +527,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
           for (let i = 0; i < (reducedMotion ? 0 : 40); i++) s.parts.push({ x, y: topY(), vx: (Math.random() - 0.5) * 420, vy: 200 + Math.random() * 350, life: 1.4, chip: i % 6, rot: Math.random() * Math.PI * 2 });
         } else { void sfx("drop", 0.8, landingPitch(s.floors.length - 1)); duck("land"); vibratePattern(hapticPattern("land")); }
         kick = landingKick(kick, kind === "perfect" ? 0 : off / bw, kind === "perfect");
-        puffs.push({ x, y: (s.floors.length - 1) * BH, age: 0, w: s.floors[s.floors.length - 1]?.width ?? bw });
+        vfx.landing(x, (s.floors.length - 1) * BH, s.floors[s.floors.length - 1]?.width ?? bw, kind === "perfect");
         settle = { i: s.floors.length - 1, age: 0, slip: kind === "perfect" || reducedMotion ? 0 : spec.slip, dir: Math.sign(off) };
         if (zoneClear) {
           s.won = true; s.over = true;
@@ -627,7 +630,21 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       const balanceText = balance.state === "stable" ? "Stable" : `${balance.direction < 0 ? "←" : "→"} ${balance.state === "danger" ? "Collapse risk" : "Leaning"}`;
       if (balanceLabel.current && balanceLabel.current.textContent !== balanceText) balanceLabel.current.textContent = balanceText;
       if (balancePanel.current && balancePanel.current.dataset['state'] !== balance.state) balancePanel.current.dataset['state'] = balance.state;
-      for (const f of s.fallers) { integrateFall(f, dt, GRAVITY); f.rot += f.vr * dt; }
+      for (const f of s.fallers) {
+        integrateFall(f, dt, GRAVITY); f.rot += f.vr * dt;
+        if (f.age === undefined) continue;
+        // Collapsing floors shed dust as they tumble and break in two mid-fall.
+        const before = f.age; f.age += dt;
+        const stone = skins[f.skin];
+        if (f.crack && stone && before < VFX.crackAt && f.age >= VFX.crackAt) vfx.crumble(f.x, f.y, f.width ?? bw, stone);
+        f.shed = (f.shed ?? 0) - dt;
+        if (f.shed <= 0 && f.age > 0 && f.age < 0.9) { vfx.trail(f.x, f.y, (f.width ?? bw) * 0.42, Math.sign(f.vx)); f.shed = 0.13; }
+        // Near the ground the street is in view: the floor smashes on it instead of sinking through.
+        if (!endless && stone && f.y <= BH * 0.3) {
+          vfx.smash(f.x, 0, f.width ?? bw, stone); s.shake = Math.max(s.shake, 7); vibrate(30);
+          f.y = -1e6; // retired by the off-screen sweep below
+        }
+      }
       retainInPlace(s.fallers, f => f.y > s.camY - 800);
       for (const p of s.parts) { integrateFall(p, dt, 700); p.life -= dt; }
       retainInPlace(s.parts, p => p.life > 0);
@@ -637,8 +654,6 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       s.shake *= Math.exp(-dt * 7.67);
       kick = advanceKick(kick, dt); settle.age += dt;
       vfx.step(dt);
-      for (const pf of puffs) pf.age += dt;
-      retainInPlace(puffs, pf => dustPose(pf.age) >= 0);
       if (balance.state === "danger" && lastBalance !== "danger") vibratePattern(hapticPattern("danger"));
       if (leanCueOwed(lastBalance, balance.state)) coach.current.offer("balance");
       lastBalance = balance.state;
@@ -891,14 +906,6 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       }
 
       vfx.drawDust(ctx, dust, warmPigment, vw / 2, toScreenY);
-      // Dust squeezes out of the joint behind the facade, so it billows past both sides.
-      if (ok(dust)) for (const pf of puffs) {
-        const pose = dustPose(pf.age), fw = dust.naturalWidth / DUST_COLS, fh = dust.naturalHeight / 2;
-        const dw = pf.w * 1.7, dh = dw * fh / fw * 0.62;
-        ctx.globalAlpha = dustAlpha(pf.age) * 0.85;
-        ctx.drawImage(dust, (pose % DUST_COLS) * fw, Math.floor(pose / DUST_COLS) * fh, fw, fh, vw / 2 + pf.x - dw / 2, toScreenY(pf.y) - dh * 0.6, dw, dh);
-        ctx.globalAlpha = 1;
-      }
       const visible = visibleFloorRange(s.floors.length, s.camY, BH, GROUND_SCREEN, VH);
       for (let i = visible.first; i < visible.end; i++) {
         const floor = s.floors[i], y = toScreenY(i * BH + BH / 2);
@@ -940,7 +947,21 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
         const rw = bw * 1.12, rh = rw * roof.naturalHeight / roof.naturalWidth;
         ctx.drawImage(roof, vw / 2 + displayX(s.floors.length - 1) - rw / 2, toScreenY(topY()) - rh + 2, rw, rh);
       }
-      for (const f of s.fallers) drawBlock(f.skin, f.x, toScreenY(f.y), f.rot, false, f.width ?? bw);
+      for (const f of s.fallers) {
+        const spread = f.crack ? crackSpread(f.age ?? 0, reducedMotion) : null, img = skins[f.skin];
+        if (!spread || spread.gap <= 0 || !img || !ok(img)) { drawBlock(f.skin, f.x, toScreenY(f.y), f.rot, false, f.width ?? bw); continue; }
+        // Two halves of the same facade painting part along one jagged break.
+        const w = f.width ?? bw, hw = w / 2 + 1, hh = BH / 2 + 1;
+        for (const side of [-1, 1]) {
+          ctx.save(); ctx.translate(vw / 2 + f.x, toScreenY(f.y)); ctx.rotate(f.rot);
+          ctx.translate(side * spread.gap * 0.5, side * spread.gap * 0.18); ctx.rotate(side * spread.twist);
+          ctx.beginPath(); ctx.moveTo(side * hw, -hh);
+          for (const [bx, by] of CRACK) ctx.lineTo(bx * w, by * BH);
+          ctx.lineTo(side * hw, hh); ctx.closePath(); ctx.clip();
+          ctx.drawImage(img, -w / 2, -BH / 2, w, BH);
+          ctx.restore();
+        }
+      }
 
       // crane: jib with trolley at the pivot, cable, hook, and slings gripping the floor
       const h = hung();
@@ -1066,7 +1087,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
         }
       }
 
-      vfx.draw(ctx, confetti, rain, vw / 2, VH, toScreenY, cueInk, cuePaper, vw, warmPigment);
+      vfx.draw(ctx, confetti, rain, vw / 2, VH, toScreenY, cueInk, cuePaper, vw, warmPigment, burst);
       recordDraw(performance.now() - drawStart);
       raf = requestAnimationFrame(frame);
     };

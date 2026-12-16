@@ -1,5 +1,5 @@
 // A continuous painted scene: finish the roof, then reveal the next district.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Map, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { districtFloors, districtStreet, phoneArtwork, tabletArtwork } from "./artwork";
@@ -11,6 +11,12 @@ import contactSrc from "@/assets/painted-ground-contact.webp";
 import footingSrc from "@/assets/storybook-footing.webp";
 import ambientSrc from "@/assets/ambient.webp";
 import { atmosphereArtwork, drawAtmosphere } from "./paintedAtmosphere";
+import { GameVfx } from "./gameVfx";
+import { settleSquash, windowGlow, WINDOW_PANES } from "./impact";
+import { CELEBRATION, confettiChip, roofFall, starCount } from "./celebration";
+import dustSrc from "@/assets/landing-dust-side.webp";
+import burstSrc from "@/assets/perfect-burst.webp";
+import glowSrc from "@/assets/window-glow.webp";
 
 const ease = (t: number) => { const n = Math.max(0, Math.min(1, t)); return n * n * (3 - 2 * n); };
 
@@ -31,19 +37,25 @@ export function DistrictCelebration({ district, stars, onNext, onMap }: { distri
     const from = { street: getImage(districtStreet(done.id, tablet)), floors: districtFloors(done.id, tablet).map(getImage) };
     const to = next ? { street: getImage(districtStreet(next.id, tablet)), floors: districtFloors(next.id, tablet).map(getImage) } : null;
     const roof = getImage(roofSrc), contact = getImage(contactSrc), footing = getImage(footingSrc), confetti = getImage(confettiSrc);
-    let frame = 0, start = 0, width = 394, pausedAt = 0;
+    const dust = getImage(dustSrc), burst = getImage(burstSrc), glow = getImage(glowSrc);
+    const vfx = new GameVfx(reduce);
+    let frame = 0, start = 0, width = 394, pausedAt = 0, lastT = 0, landed = false;
     const resize = () => {
       const bounds = el.getBoundingClientRect(), ratio = Math.min(window.devicePixelRatio || 1, 2);
       el.width = Math.round(bounds.width * ratio); el.height = Math.round(bounds.height * ratio);
       width = bounds.width / Math.max(1, bounds.height) * 700;
     };
     const observer = new ResizeObserver(resize); observer.observe(el); resize();
-    const paint = (scene: typeof from, count: number, roofDrop: number, alpha: number) => {
+    const paint = (scene: typeof from, count: number, roofDrop: number, alpha: number, litFrom = -1, t = 0) => {
       ctx.save(); ctx.globalAlpha = alpha;
       const street = scene.street;
       const scale = Math.max(width / street.naturalWidth, 700 / street.naturalHeight);
       ctx.drawImage(street, (width - street.naturalWidth * scale) / 2, (700 - street.naturalHeight * scale) / 2, street.naturalWidth * scale, street.naturalHeight * scale);
-      const bw = 90, bh = bw * 250 / 420, ground = 534;
+      const bw = CELEBRATION.floorWidth, bh = bw * 250 / 420, ground = CELEBRATION.ground;
+      // The roof lands with weight: the finished tower gives a little, then stands.
+      const sq = litFrom >= 0 ? settleSquash(t - litFrom) : 0;
+      if (sq > 0) { ctx.translate(width / 2, ground); ctx.scale(1 + sq * 0.4, 1 - sq); ctx.translate(-width / 2, -ground); }
+      if (litFrom >= 0) vfx.drawDust(ctx, dust, glow, width / 2, y => ground - y);
       // Same stone footing, pigment joins and painted proportions as gameplay.
       ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha *= 0.35;
       ctx.drawImage(contact, width / 2 - 74, ground + 14, 148, 9); ctx.restore();
@@ -56,6 +68,13 @@ export function DistrictCelebration({ district, stars, onNext, onMap }: { distri
         if (i > 0) {
           ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha *= 0.15;
           ctx.drawImage(contact, width / 2 - bw / 2, ground - i * bh - 2, bw, 4); ctx.restore();
+          // Lamps come on from the top floor down once the roof is on.
+          const g = litFrom >= 0 ? windowGlow(t - litFrom - (count - 1 - i) * CELEBRATION.lampStep) : 0;
+          if (g > 0) for (const pane of WINDOW_PANES) {
+            ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.globalAlpha *= g * 0.85;
+            ctx.drawImage(glow, width / 2 - bw / 2 + pane.x0 * bw, ground - (i + 1) * bh + pane.y0 * bh, (pane.x1 - pane.x0) * bw, (pane.y1 - pane.y0) * bh);
+            ctx.restore();
+          }
         }
       }
       const rw = bw * 1.06, rh = rw * roof.naturalHeight / roof.naturalWidth;
@@ -68,7 +87,13 @@ export function DistrictCelebration({ district, stars, onNext, onMap }: { distri
       ctx.setTransform(el.width / width, 0, 0, el.height / 700, 0, 0);
       ctx.clearRect(0, 0, width, 700);
       const reveal = to ? ease((t - 3.1) / 1.6) : 0;
-      paint(from, 5, (1 - ease((t - 0.25) / 1.1)) * 85, 1);
+      const c = CELEBRATION, top = c.floors * c.floorWidth * 250 / 420;
+      if (!reduce) {
+        vfx.step(Math.max(0, Math.min(0.1, t - lastT)));
+        if (!landed && t >= c.roofLands) { landed = true; vfx.landing(0, top, c.floorWidth * 1.06, true); vfx.sparkle(0, top, c.floorWidth * 1.3, 6); }
+      }
+      lastT = t;
+      paint(from, c.floors, roofFall(t), 1, reduce ? 0 : c.roofLands, t);
       if (to && reveal > 0) paint(to, 3, 0, reveal);
       // Painted sky life stays behind the tower silhouette and clear of the headings.
       for (let i = 0; i < 2; i++) {
@@ -97,19 +122,17 @@ export function DistrictCelebration({ district, stars, onNext, onMap }: { distri
           ctx.restore();
         }
       }
-      // One restrained celebratory burst, not an endless confetti curtain.
-      if (!reduce && t > 1.25 && t < 4.8) {
-        for (let i = 0; i < 24; i++) {
-          const age = t - 1.25 - (i % 6) * 0.055;
-          if (age < 0) continue;
-          const side = i % 2 ? 1 : -1, velocity = 24 + (i * 17) % 70;
-          const x = width / 2 + side * (12 + velocity * age);
-          const y = 252 - (75 + (i * 11) % 60) * age + 65 * age * age;
-          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - age / 3.2);
-          ctx.translate(x, y); ctx.rotate(side * age * 2);
-          ctx.drawImage(confetti, (i % 6) * confetti.naturalWidth / 6, 0, confetti.naturalWidth / 6, confetti.naturalHeight, -3, -4.5, 6, 9);
+      // Painted paper thrown from both sides of the new roof: a full burst, then a second handful.
+      if (!reduce) {
+        for (let i = 0; i < c.confetti; i++) {
+          const chip = confettiChip(i, t);
+          if (!chip) continue;
+          ctx.save(); ctx.globalAlpha = chip.alpha;
+          ctx.translate(width / 2 + chip.x, c.ground - top - chip.y); ctx.rotate(chip.spin);
+          ctx.drawImage(confetti, (i % 6) * confetti.naturalWidth / 6, 0, confetti.naturalWidth / 6, confetti.naturalHeight, -4.5, -6.5, 9, 13);
           ctx.restore();
         }
+        vfx.draw(ctx, confetti, confetti, width / 2, 700, y => c.ground - y, "", "", width, glow, burst);
       }
       if (!reduce && !document.hidden) frame = requestAnimationFrame(draw);
     };
@@ -124,14 +147,30 @@ export function DistrictCelebration({ district, stars, onNext, onMap }: { distri
       }
     };
     document.addEventListener("visibilitychange", resume);
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); document.removeEventListener("visibilitychange", resume); };
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); document.removeEventListener("visibilitychange", resume); vfx.clear(); };
   }, [done, next]);
 
   useEffect(() => {
     void sfx("clear", 0.8);
-    const timers = [window.setTimeout(() => void sfx("perfect", 0.6, 1.2), 1700), window.setTimeout(() => void sfx("perfect", 0.6, 1.5), 2600)];
+    const timers = [window.setTimeout(() => void sfx("drop", 0.6, 0.9), CELEBRATION.roofLands * 1000), window.setTimeout(() => void sfx("perfect", 0.6, 1.2), 1700), window.setTimeout(() => void sfx("perfect", 0.6, 1.5), 2600)];
     return () => timers.forEach(window.clearTimeout);
   }, []);
+
+  // The district's stars count up as the lamps come on, then settle with a small bounce.
+  const total = districtStars(stars, district);
+  const [shown, setShown] = useState(total);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const began = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const value = starCount((now - began) / 1000, total);
+      setShown(value);
+      if (value < total) frame = requestAnimationFrame(tick);
+    };
+    setShown(0); frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [total]);
 
   if (!done) return null;
   return (
@@ -142,7 +181,7 @@ export function DistrictCelebration({ district, stars, onNext, onMap }: { distri
           <div className="celebrate-completed">
             <span className="celebrate-eyebrow">{next ? "DISTRICT COMPLETE" : "CITY COMPLETE"}</span>
             <h1>{done.name}</h1>
-            <div className="celebrate-rating"><Star className="h-4 w-4 fill-current" /><strong>{districtStars(stars, district)}</strong><span>/ {LEVELS_PER_DISTRICT * 3}</span></div>
+            <div className={`celebrate-rating ${shown === total ? "is-counted" : ""}`} aria-label={`${total} of ${LEVELS_PER_DISTRICT * 3} stars`}><Star className="h-5 w-5 fill-current" /><strong>{shown}</strong><span>/ {LEVELS_PER_DISTRICT * 3}</span></div>
           </div>
           {next && <div className="celebrate-destination"><span className="celebrate-eyebrow">NEXT DISTRICT UNLOCKED</span><h2>{next.name}</h2><p>{next.obstacle}</p></div>}
         </header>

@@ -2,7 +2,8 @@
 import roofSrc from "@/assets/roof-cap.webp";
 import ambientSrc from "@/assets/ambient.webp";
 import confettiSrc from "@/assets/painted-confetti.webp";
-import dustSrc from "@/assets/landing-dust-poses.webp";
+import dustSrc from "@/assets/landing-dust-side.webp";
+import burstSrc from "@/assets/perfect-burst.webp";
 import windowGlowSrc from "@/assets/window-glow.webp";
 import windSrc from "@/assets/wind-poses.webp";
 import windDirectionSrc from "@/assets/wind-cue-soft.webp";
@@ -64,7 +65,7 @@ const PLAY_SOUNDS: Sound[] = ["drop", "perfect", "miss", "release", "collapse", 
 
 export function homeAssets(): ScreenAssets {
   const a = art();
-  return { images: [atmosphereArtwork.cloud, craneSource("weekly"), coin, paperSrc, districtStreet("oldtown", isTablet()), a.cloudSrc, a.birdSrc, a.hookSrc, a.b1, a.logoSrc, plaqueSrc, plaqueWideSrc, plaqueLongSrc], sounds: UI_SOUNDS };
+  return { images: [atmosphereArtwork.cloud, craneSource("weekly"), coin, paperSrc, districtStreet("oldtown", isTablet()), a.cloudSrc, a.birdSrc, a.hookSrc, a.b1, a.b2, a.b3, dustSrc, burstSrc, windowGlowSrc, contactSrc, a.logoSrc, plaqueSrc, plaqueWideSrc, plaqueLongSrc], sounds: UI_SOUNDS };
 }
 export function mapAssets(): ScreenAssets {
   const a = art(), t = isTablet();
@@ -75,7 +76,7 @@ export function levelAssets(district: DistrictId, extras: string[] = []): Screen
   const a = art(), t = isTablet();
   return {
     images: [coin, a.logoSrc, plaqueSrc, contactSrc, footingSrc, paperSrc, ...districtFloors(district, t), districtStreet(district, t), a.cloudsSrc, a.sunsetSrc, a.spaceSrc, a.hookSrc, a.craneSrc, a.cloudSrc,
-      a.birdSrc, a.rainSrc, windSrc, windDirectionSrc, confettiSrc, dustSrc, windowGlowSrc, roofSrc, ambientSrc, ...Object.values(atmosphereArtwork), ...SKY_IMAGES, districtSkyArt[district].low, districtSkyArt[district].high, ...Object.values(spiritArtwork), ...extras],
+      a.birdSrc, a.rainSrc, windSrc, windDirectionSrc, confettiSrc, dustSrc, burstSrc, windowGlowSrc, roofSrc, ambientSrc, ...Object.values(atmosphereArtwork), ...SKY_IMAGES, districtSkyArt[district].low, districtSkyArt[district].high, ...Object.values(spiritArtwork), ...extras],
     sounds: [...PLAY_SOUNDS, DISTRICT_MUSIC[district], "tap"],
   };
 }
@@ -85,7 +86,7 @@ export function endlessAssets(extras: string[] = []): ScreenAssets {
   const a = art(), t = isTablet();
   return {
     images: [coin, a.logoSrc, plaqueSrc, contactSrc, paperSrc, districtStreet("oldtown", t), a.cloudsSrc, a.sunsetSrc, a.spaceSrc, a.hookSrc, a.craneSrc, a.cloudSrc,
-      a.birdSrc, a.rainSrc, windSrc, windDirectionSrc, confettiSrc, dustSrc, windowGlowSrc, roofSrc, ambientSrc, ...Object.values(atmosphereArtwork), ...Object.values(spiritArtwork), ...extras],
+      a.birdSrc, a.rainSrc, windSrc, windDirectionSrc, confettiSrc, dustSrc, burstSrc, windowGlowSrc, roofSrc, ambientSrc, ...Object.values(atmosphereArtwork), ...Object.values(spiritArtwork), ...extras],
     sounds: [...PLAY_SOUNDS, DISTRICT_MUSIC.oldtown, "tap"],
   };
 }
@@ -105,5 +106,5 @@ export async function preload(list: ScreenAssets, onProgress?: (p: number) => vo
 export { roofSrc, confettiSrc };
 export function celebrateAssets(from: DistrictId, to: DistrictId | null): ScreenAssets {
   const a = art(), t = isTablet();
-  return { images: [...Object.values(atmosphereArtwork), paperSrc, contactSrc, footingSrc, ambientSrc, districtStreet(from, t), a.cloudSrc, a.birdSrc, plaqueSrc, roofSrc, confettiSrc, ...districtFloors(from, t), ...(to ? [districtStreet(to, t), ...districtFloors(to, t)] : [])], sounds: [...UI_SOUNDS, "clear", "perfect"] };
+  return { images: [...Object.values(atmosphereArtwork), paperSrc, contactSrc, footingSrc, ambientSrc, districtStreet(from, t), a.cloudSrc, a.birdSrc, plaqueSrc, roofSrc, confettiSrc, dustSrc, burstSrc, windowGlowSrc, ...districtFloors(from, t), ...(to ? [districtStreet(to, t), ...districtFloors(to, t)] : [])], sounds: [...UI_SOUNDS, "clear", "perfect", "drop"] };
 }

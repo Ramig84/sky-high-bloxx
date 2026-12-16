@@ -35,3 +35,6 @@
 - Home menu ranks its doors: one full-width Play sign at the sign painting's own proportions, two narrower mode signs using pre-widened sign paintings, and one row of paper tools; never stretch a sign painting to a new shape, so wood grain and rivets stay undistorted.
 
 - Keep contact VFX in gameVfx with fixed reusable pools and simulation-clock lifetimes; use existing facade, dust, paper and rain pigments, never change physics for recoil or splashes, and clear transient effects on restart/exit, so visual polish stays bounded and cohesive.
+- Home shows a canvas attract tower (HomeScene, layout in browser-safe homeScene.ts) built from the game's own floor, dust and burst paintings between the logo and Play sign; it never touches saved progress or wallets, so the menu shows the game instead of empty sky.
+- District celebration timing (roof fall, paper burst, star count-up) lives in browser-safe celebration.ts and reuses gameVfx dust/burst and impact lamplight; the count always ends on the earned stars, so the reward moment matches play without inventing progress.
+- Landing dust uses the side-billow sheet (landing-dust-side) thrown outward from both ends of the joint; falling floors crack and break on the street as drawing only, after the collapse has already been judged.

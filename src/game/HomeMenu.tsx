@@ -23,6 +23,7 @@ import { deleteMyAccount } from "./account.functions";
 import { useSignInFeedback } from "./useSignInFeedback";
 import { useUtcDay } from "./useUtcDay";
 import { HowToPlay } from "./HowToPlay";
+import { HomeScene } from "./HomeScene";
 
 type Panel = "home" | "leaderboard" | "settings" | "missions";
 
@@ -76,13 +77,7 @@ export function HomeMenu({ onCampaign, onEndless, onDaily, onShop, onReset }: { 
         <PaintedClouds />
         <div className="home-light" aria-hidden />
         <SkyBirds src={art.birdSrc} count={3} top={0.16} band={0.16} />
-        <div className="home-crane" aria-hidden>
-          <div className="home-swing">
-            <span className="home-rope" />
-            <img src={art.hookSrc} alt="" className="home-hook" />
-            <img src={art.b1} alt="" className="home-block" />
-          </div>
-        </div>
+        {panel === "home" && <HomeScene />}
         <div className="absolute inset-0 flex flex-col items-center home-content gap-4 overflow-y-auto px-5 pb-8 pt-[max(3.75rem,calc(env(safe-area-inset-top)+3rem))]">
           <img src={art.logoSrc} alt="Sky Bloxx" className="home-logo w-72 drop-shadow-md" />
           {panel === "home" && <MainButtons utcDay={utcDay} onCampaign={onCampaign} onEndless={onEndless} onDaily={onDaily} onShop={onShop} setPanel={setPanel} gift={gift} balance={balance} onGift={() => setShowMap(true)} />}
