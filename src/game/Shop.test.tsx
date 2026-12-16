@@ -2,9 +2,9 @@ import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Shop } from "./Shop";
 import { addCoins, coins, loadLoadout, saveLoadout } from "./wallet";
-import { buyOrEquip, isSignedIn } from "./account";
+import { ACCOUNT_EVENT, buyOrEquip, isSignedIn } from "./account";
 
-vi.mock("./account", () => ({ buyOrEquip: vi.fn(), isSignedIn: vi.fn(), signIn: vi.fn() }));
+vi.mock("./account", () => ({ ACCOUNT_EVENT: "bloxx-account", buyOrEquip: vi.fn(), isSignedIn: vi.fn(), signIn: vi.fn() }));
 vi.mock("./CranePreview", () => ({ CranePreview: () => null }));
 
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); vi.mocked(isSignedIn).mockReturnValue(false); });
@@ -16,6 +16,53 @@ function inspect(name: string, state: string) {
 }
 
 describe("Market ownership and equip", () => {
+  it("refreshes balance and owned selection while keeping the item preview open", () => {
+    render(<Shop onBack={() => {}} />);
+    const dialog = inspect("Firehouse Red", "2500 coins");
+    addCoins(42);
+    saveLoadout({ ...loadLoadout(), ownedCranes: ["classic", "red"], crane: "red" });
+    fireEvent(window, new Event(ACCOUNT_EVENT));
+    expect(screen.getByText("42")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Firehouse Red, selected" })).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Equipped" })).toBeDisabled();
+    expect(buyOrEquip).not.toHaveBeenCalled();
+  });
+
+  it("reflects sign-in and sign-out updates without reopening Market", () => {
+    render(<Shop onBack={() => {}} />);
+    expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeInTheDocument();
+    vi.mocked(isSignedIn).mockReturnValue(true);
+    fireEvent(window, new Event(ACCOUNT_EVENT));
+    expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
+    vi.mocked(isSignedIn).mockReturnValue(false);
+    fireEvent(window, new Event(ACCOUNT_EVENT));
+    expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeInTheDocument();
+  });
+
+  it("uses the refreshed balance while retaining account-validated purchases", async () => {
+    vi.mocked(isSignedIn).mockReturnValue(true);
+    vi.mocked(buyOrEquip).mockResolvedValue({ ...loadLoadout(), ownedCranes: ["classic", "red"], crane: "red" });
+    render(<Shop onBack={() => {}} />);
+    const dialog = inspect("Firehouse Red", "2500 coins");
+    addCoins(3000);
+    fireEvent(window, new Event(ACCOUNT_EVENT));
+    fireEvent.click(dialog.getByRole("button", { name: "Buy · 2,500 coins" }));
+    await waitFor(() => expect(buyOrEquip).toHaveBeenCalledExactlyOnceWith("crane", "red"));
+    expect(dialog.getByRole("button", { name: "Equipped" })).toBeDisabled();
+  });
+
+  it("removes its account-update listener on exit", () => {
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    try {
+      const { unmount } = render(<Shop onBack={() => {}} />);
+      const listener = added.mock.calls.find(([name]) => name === ACCOUNT_EVENT)?.[1];
+      expect(listener).toBeTypeOf("function");
+      unmount();
+      expect(removed).toHaveBeenCalledWith(ACCOUNT_EVENT, listener);
+    } finally { added.mockRestore(); removed.mockRestore(); }
+  });
+
   it.each([
     { kind: "crane", id: "red", name: "Firehouse Red" },
     { kind: "block", id: "rose", name: "Rose Geranium" },

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Check, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BLOCK_ITEMS, CRANE_ITEMS, coin, marketSign, type ShopItem } from "./shopArtwork";
 import { coins, loadLoadout, saveLoadout, type Loadout } from "./wallet";
-import { buyOrEquip, isSignedIn, signIn } from "./account";
+import { ACCOUNT_EVENT, buyOrEquip, isSignedIn, signIn } from "./account";
 import { CranePreview } from "./CranePreview";
 
 type Tab = "crane" | "block";
@@ -17,7 +17,17 @@ export function Shop({ onBack }: { onBack: () => void }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [inspect, setInspect] = useState<ShopItem | null>(null);
-  const signedIn = isSignedIn();
+  const [signedIn, setSignedIn] = useState(isSignedIn);
+  useEffect(() => {
+    const refresh = () => {
+      setBalance(coins());
+      setLoadout(loadLoadout());
+      setSignedIn(isSignedIn());
+    };
+    window.addEventListener(ACCOUNT_EVENT, refresh);
+    refresh();
+    return () => window.removeEventListener(ACCOUNT_EVENT, refresh);
+  }, []);
   const choose = async (item: ShopItem) => {
     if (busy) return;
     if (item.price < 0 && !owned.includes(item.id)) { setNote("Collect 7 daily rewards in a row to win this crane."); return; }

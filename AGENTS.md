@@ -18,7 +18,7 @@
 - Recorded CDN audio uses one context in audio.ts; audioLifecycle gates foreground playback and web previews verify document focus with a lightweight fallback check, so host chat stays silent without changing native activity handling or the mix.
 - Every screen is wrapped in Preloader with an asset list from src/game/preload.ts and the canvas reuses its decoded images, so screens never appear half-loaded.
 - Signed-in coins and Market items live in player_profiles and change only through security-definer functions; game coins are granted only by finish_game_run, which validates a start_game_run ticket (single use, minimum time per floor, level goal, daily caps) and recomputes the reward server-side. Prices and reward formulas are duplicated in SQL and src/game/wallet.ts. Guests keep a phone-only wallet imported once on first sign-in.
-- Market guests may equip already-owned items through saveLoadout without spending coins; purchases and signed-in equipping retain account validation, so local selection never grants ownership.
+- Market subscribes to ACCOUNT_EVENT with cleanup; guest-owned equip uses saveLoadout without spending or granting ownership, while purchases and signed-in equip retain account validation.
 - Lock Android MainActivity to portrait in its manifest, not ad activities, so game orientation stays independent of provider screens.
 - Real ads run only natively via AdMob in src/game/ads.ts (unit IDs and testing flag in one place); web keeps the placeholder dialog and ads never touch wallets.
 - Keep ad eligibility in browser-safe adPlacements logic and recording gain adjustments in audioMix with regression tests, so placement and mixing rules can be checked without running providers or audio devices.
