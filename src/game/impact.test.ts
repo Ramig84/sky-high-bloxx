@@ -29,3 +29,28 @@ describe("landing impact", () => {
     expect(hapticPattern("perfect", 7)[1]).toBe(25);
   });
 });
+
+import { slipSkid, SKID_TIME } from "./impact";
+describe("rain slip skid", () => {
+  it("starts where the floor touched down and ends exactly on its landed position", () => {
+    expect(slipSkid(0, 6.9, 1)).toBeCloseTo(-6.9);
+    expect(slipSkid(0, 3, -1)).toBeCloseTo(3);
+    expect(slipSkid(SKID_TIME, 6.9, 1)).toBe(0);
+    expect(slipSkid(5, 6.9, 1)).toBe(0);
+  });
+  it("slides outward without a jump or overshoot, decelerating to rest", () => {
+    let previous = slipSkid(0, 6.9, 1), lastStep = Infinity;
+    for (let t = 1 / 120; t < SKID_TIME; t += 1 / 120) {
+      const now = slipSkid(t, 6.9, 1), step = now - previous;
+      expect(now).toBeLessThanOrEqual(0);
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThan(0.7); // no visible jump in any frame
+      expect(step).toBeLessThanOrEqual(lastStep + 1e-9);
+      previous = now; lastStep = step;
+    }
+  });
+  it("does nothing on dry floors or perfect landings", () => {
+    expect(slipSkid(0, 0, 1)).toBe(0);
+    expect(slipSkid(0.05, 5, 0)).toBe(0);
+  });
+});

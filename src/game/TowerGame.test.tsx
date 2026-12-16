@@ -22,6 +22,7 @@ let callbacks: Map<number, FrameRequestCallback>, id: number, clock: number;
 let bounds: { width: number; height: number };
 let observers: (() => void)[];
 let draw: ReturnType<typeof vi.fn>;
+let translate: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.clearAllMocks();
   callbacks = new Map(); id = 0; clock = 0; observers = [];
@@ -33,8 +34,8 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({
     ...bounds, x: 0, y: 0, top: 0, left: 0, bottom: bounds.height, right: bounds.width, toJSON: () => ({}),
   }));
-  draw = vi.fn();
-  const context = new Proxy({ globalAlpha: 1, drawImage: draw }, {
+  draw = vi.fn(); translate = vi.fn();
+  const context = new Proxy({ globalAlpha: 1, drawImage: draw, translate }, {
     get(target, key) {
       if (key in target) return Reflect.get(target, key);
       if (key === "createLinearGradient" || key === "createRadialGradient") return () => ({ addColorStop: vi.fn() });
@@ -117,5 +118,43 @@ describe("game renderer lifecycle", () => {
     view.unmount();
     expect(callbacks.size).toBe(0);
     expect((window as unknown as { __bloxx?: unknown }).__bloxx).toBeUndefined();
+  });
+});
+
+describe("rain-slick landing", () => {
+  // Rail Yard level 1: off-centre landings slip 3 px outward.
+  const SLIP = 3, FLOOR_Y = 509, CENTRE = 160;
+  const floors = () => (state() as unknown as { floors: { x: number }[]; drop: unknown; lives: number }).floors;
+  const drawnFloorX = () => translate.mock.calls.filter(call => call[1] === FLOOR_Y).map(call => (call[0] as number) - CENTRE).at(-1);
+  it("slides the drawn floor from touch-down to its judged position without moving the judged position", () => {
+    let verified = false;
+    for (let wait = 2; wait < 80 && !verified; wait += 3) {
+      const view = render(<TowerGame level={60} onMap={vi.fn()} onComplete={vi.fn()} />);
+      for (let i = 0; i < wait; i++) frame(16);
+      fireEvent(view.container.querySelector(".game-viewport") as HTMLElement, new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+      for (let i = 0; i < 120 && floors().length === 0 && (state() as unknown as { lives: number }).lives === 3; i++) frame(8);
+      const landed = floors()[0]?.x;
+      console.log(wait, landed, (state() as unknown as { lives: number; held: boolean }).lives, state().held, state().t);
+      if (landed !== undefined && Math.abs(landed) > 8) {
+        const first = drawnFloorX();
+        expect(first).toBeDefined();
+        // Touch-down is drawn one slip short of the judged position, on the inner side.
+        expect(Math.abs(landed) - Math.abs(first ?? 0)).toBeGreaterThan(SLIP * 0.8);
+        expect(Math.abs(landed) - Math.abs(first ?? 0)).toBeLessThanOrEqual(SLIP);
+        let previous = first ?? 0;
+        for (let i = 0; i < 40; i++) {
+          translate.mockClear(); frame(8);
+          const now = drawnFloorX() ?? previous;
+          expect(Math.abs(now - previous)).toBeLessThan(0.3); // never a visible jump
+          expect(Math.abs(now)).toBeGreaterThanOrEqual(Math.abs(previous) - 1e-9); // only outward
+          expect(floors()[0]?.x).toBe(landed); // judged contact never moves
+          previous = now;
+        }
+        expect(previous).toBeCloseTo(landed, 6);
+        verified = true;
+      }
+      cleanup();
+    }
+    expect(verified).toBe(true);
   });
 });

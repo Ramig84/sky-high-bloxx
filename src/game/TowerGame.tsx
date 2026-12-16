@@ -26,7 +26,7 @@ import confettiSrc from "@/assets/painted-confetti.webp";
 import dustSrc from "@/assets/landing-dust-poses.webp";
 import windowGlowSrc from "@/assets/window-glow.webp";
 import { landingPitch } from "./audioMix";
-import { advanceKick, dustAlpha, dustPose, freshKick, hapticPattern, landingKick, settleSquash, DUST_COLS, WINDOW_PANES, LIGHT_STEP, cascadeDepth, windowGlow } from "./impact";
+import { advanceKick, dustAlpha, dustPose, freshKick, hapticPattern, landingKick, settleSquash, slipSkid, DUST_COLS, WINDOW_PANES, LIGHT_STEP, cascadeDepth, windowGlow } from "./impact";
 import contactSrc from "@/assets/painted-ground-contact.webp";
 import footingSrc from "@/assets/storybook-footing.webp";
 import { getImage } from "./preload";
@@ -200,7 +200,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
     const litAt: (number | undefined)[] = [];
     let kick = freshKick();
     const puffs: { x: number; y: number; age: number; w: number }[] = [];
-    let settle = { i: -1, age: 1 };
+    let settle = { i: -1, age: 1, slip: 0, dir: 0 };
     let lastBalance = "stable";
     const contact = load(contactSrc), footing = endless ? new Image() : load(footingSrc);
     const launchBase = endless ? load(SPACE_BASE_IMAGE) : null;
@@ -502,7 +502,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
         } else { void sfx("drop", 0.8, landingPitch(s.floors.length - 1)); duck("land"); vibratePattern(hapticPattern("land")); }
         kick = landingKick(kick, kind === "perfect" ? 0 : off / bw, kind === "perfect");
         puffs.push({ x, y: (s.floors.length - 1) * BH, age: 0, w: s.floors[s.floors.length - 1]?.width ?? bw });
-        settle = { i: s.floors.length - 1, age: 0 };
+        settle = { i: s.floors.length - 1, age: 0, slip: kind === "perfect" || reducedMotion ? 0 : spec.slip, dir: Math.sign(off) };
         if (zoneClear) {
           s.won = true; s.over = true;
           doneCb.current(starsFor(spec, s.floors.length, s.perfects, spec.lives - s.lives));
@@ -877,7 +877,8 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
         if (floor && y > -BH && y < VH + BH) {
           const sq = i === settle.i ? settleSquash(settle.age) : 0;
           if (sq > 0) { ctx.save(); ctx.translate(0, y + BH / 2); ctx.scale(1 + sq * 0.4, 1 - sq); ctx.translate(0, -(y + BH / 2)); }
-          drawBlock(floor.skin, displayX(i), y, 0, true, floor.width);
+          // Rain-slick floors visibly slide from touch-down to their judged position (drawing only).
+          drawBlock(floor.skin, displayX(i) + (i === settle.i ? slipSkid(settle.age, settle.slip, settle.dir) : 0), y, 0, true, floor.width);
           const lit = litAt[i];
           if (lampGlow && ok(lampGlow) && lit !== undefined && floor.skin !== 3) {
             const g = windowGlow(s.t - lit) * (spec.night ? 1 : 0.9);

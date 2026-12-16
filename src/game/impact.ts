@@ -39,6 +39,15 @@ export function settleSquash(age: number): number {
   return 0.035 * Math.sin((age / SETTLE_TIME) * Math.PI);
 }
 
+export const SKID_TIME = 0.22;
+/** Rain-slick landing: remaining drawn offset while a floor slides from its touch-down point to its
+ * already-judged landed position. Constant friction (quadratic ease-out); purely cosmetic. */
+export function slipSkid(age: number, slip: number, direction: number): number {
+  if (!slip || !direction || age < 0 || age >= SKID_TIME) return 0;
+  const left = 1 - age / SKID_TIME;
+  return -Math.sign(direction) * slip * left * left;
+}
+
 export type HapticEvent = "release" | "land" | "perfect" | "danger";
 /** Vibration patterns (ms). Perfect pulses tighten as the combo climbs. */
 export function hapticPattern(ev: HapticEvent, combo = 0): number[] {
