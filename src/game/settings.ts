@@ -18,18 +18,23 @@ export function safeUUID(): string {
 }
 
 export function loadSettings(): Settings {
-  let v: Partial<Settings> = {};
-  try { v = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { /* ignore */ }
+  let v: Record<string, unknown> = {};
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) || "{}");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) v = saved as Record<string, unknown>;
+  } catch { /* recover with defaults */ }
+  const name = v["name"], playerId = v["playerId"];
+  const validId = typeof playerId === "string" && playerId.trim().length > 0;
   const s: Settings = {
-    name: typeof v.name === "string" && v.name.trim() ? v.name.slice(0, 16) : "Builder",
-    sound: v.sound ?? localStorage.getItem("bloxx-muted") !== "1",
-    music: v.music ?? true,
-    soundVolume: volumeValue(v.soundVolume),
-    musicVolume: volumeValue(v.musicVolume),
-    vibrate: v.vibrate ?? true,
-    playerId: typeof v.playerId === "string" ? v.playerId : safeUUID(),
+    name: typeof name === "string" && name.trim() ? name.slice(0, 16) : "Builder",
+    sound: typeof v["sound"] === "boolean" ? v["sound"] : localStorage.getItem("bloxx-muted") !== "1",
+    music: typeof v["music"] === "boolean" ? v["music"] : true,
+    soundVolume: volumeValue(v["soundVolume"]),
+    musicVolume: volumeValue(v["musicVolume"]),
+    vibrate: typeof v["vibrate"] === "boolean" ? v["vibrate"] : true,
+    playerId: validId ? playerId : safeUUID(),
   };
-  if (!v.playerId) saveSettings(s);
+  if (!validId) saveSettings(s);
   return s;
 }
 

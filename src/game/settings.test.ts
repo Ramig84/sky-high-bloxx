@@ -37,6 +37,42 @@ describe("startup player ID compatibility", () => {
   });
 });
 
+describe("saved settings recovery", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(["null", "[]", '"damaged"', "42", "false", "{broken"])("recovers from non-object or damaged content: %s", raw => {
+    localStorage.setItem("bloxx-settings", raw);
+    const first = loadSettings();
+    expect(first).toMatchObject({ name: "Builder", sound: true, music: true, soundVolume: 1, musicVolume: 1, vibrate: true });
+    expect(first.playerId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(loadSettings()).toEqual(first);
+  });
+
+  it("keeps valid fields and ID while rejecting incorrect field types", () => {
+    const randomUUID = vi.fn();
+    vi.stubGlobal("crypto", { randomUUID });
+    localStorage.setItem("bloxx-settings", JSON.stringify({ name: "Rami", playerId: "existing-player", sound: "false", music: 0, vibrate: [], soundVolume: "0.3", musicVolume: 0.6 }));
+    localStorage.setItem("bloxx-muted", "1");
+    expect(loadSettings()).toEqual({ name: "Rami", playerId: "existing-player", sound: false, music: true, vibrate: true, soundVolume: 1, musicVolume: 0.6 });
+    expect(randomUUID).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "   ", 42, null])("replaces an unusable player ID: %s", playerId => {
+    localStorage.setItem("bloxx-settings", JSON.stringify({ playerId, name: "Rami", music: false }));
+    const first = loadSettings();
+    expect(first.playerId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(first.name).toBe("Rami");
+    expect(first.music).toBe(false);
+    expect(loadSettings().playerId).toBe(first.playerId);
+  });
+
+  it("rejects invalid names while retaining explicit false toggles and zero volumes", () => {
+    localStorage.setItem("bloxx-settings", JSON.stringify({ name: {}, playerId: "existing-player", sound: false, music: false, vibrate: false, soundVolume: 0, musicVolume: 0 }));
+    expect(loadSettings()).toEqual({ name: "Builder", playerId: "existing-player", sound: false, music: false, vibrate: false, soundVolume: 0, musicVolume: 0 });
+  });
+});
+
 describe("independent player volumes", () => {
   beforeEach(() => localStorage.clear());
   it("persists independent music and effects levels", () => {
