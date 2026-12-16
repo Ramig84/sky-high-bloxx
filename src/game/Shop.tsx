@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, Check, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BLOCK_ITEMS, CRANE_ITEMS, coin, marketSign, type ShopItem } from "./shopArtwork";
-import { coins, loadLoadout, type Loadout } from "./wallet";
+import { coins, loadLoadout, saveLoadout, type Loadout } from "./wallet";
 import { buyOrEquip, isSignedIn, signIn } from "./account";
 import { CranePreview } from "./CranePreview";
 
@@ -21,6 +21,11 @@ export function Shop({ onBack }: { onBack: () => void }) {
   const choose = async (item: ShopItem) => {
     if (busy) return;
     if (item.price < 0 && !owned.includes(item.id)) { setNote("Collect 7 daily rewards in a row to win this crane."); return; }
+    if (!signedIn && owned.includes(item.id)) {
+      const next = { ...loadout, [tab]: item.id };
+      saveLoadout(next); setLoadout(next); setNote("");
+      return;
+    }
     if (!signedIn) { setNote("Sign in to buy and keep items on every phone."); return; }
     if (!owned.includes(item.id) && balance < item.price) { setNote(`You need ${(item.price - balance).toLocaleString()} more coins.`); return; }
     setBusy(true); setNote("");
