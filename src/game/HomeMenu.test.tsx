@@ -1,17 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { HomeMenu } from "./HomeMenu";
-import { claimGift, claimMission, isSignedIn, missionStatus, signIn } from "./account";
+import { claimGift, claimMission, isAccountReady, isSignedIn, missionStatus, signIn } from "./account";
 
-vi.mock("./account", () => ({ ACCOUNT_EVENT: "bloxx-account", isAccountReady: () => true, isSignedIn: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), claimGift: vi.fn(), missionStatus: vi.fn(), claimMission: vi.fn() }));
+vi.mock("./account", () => ({ ACCOUNT_EVENT: "bloxx-account", isAccountReady: vi.fn(), isSignedIn: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), claimGift: vi.fn(), missionStatus: vi.fn(), claimMission: vi.fn() }));
 vi.mock("./account.functions", () => ({ deleteMyAccount: vi.fn() }));
 vi.mock("./SkyBirds", () => ({ SkyBirds: () => null }));
 vi.mock("./PaintedClouds", () => ({ PaintedClouds: () => null }));
 vi.mock("./CoinCollector", () => ({ CoinCollector: () => null }));
 vi.mock("./AdPlaceholder", () => ({ AdPlacementTests: () => null }));
 vi.mock("./audio", () => ({ sfx: vi.fn(), setMusic: vi.fn(), currentMusic: vi.fn() }));
+vi.mock("@/components/ui/slider", () => ({ Slider: () => null }));
 
-beforeEach(() => { localStorage.clear(); vi.resetAllMocks(); vi.mocked(isSignedIn).mockReturnValue(false); localStorage.setItem("bloxx-coins", "42"); });
+beforeEach(() => { localStorage.clear(); vi.resetAllMocks(); vi.mocked(isAccountReady).mockReturnValue(true); vi.mocked(isSignedIn).mockReturnValue(false); localStorage.setItem("bloxx-coins", "42"); });
 afterEach(cleanup);
 const openHome = () => render(<HomeMenu onCampaign={vi.fn()} onEndless={vi.fn()} onDaily={vi.fn()} onShop={vi.fn()} onReset={vi.fn()} />);
 
@@ -125,4 +126,57 @@ it("reloads open account missions once for the new UTC day", async () => {
     expect(missionStatus).toHaveBeenCalledTimes(2);
     expect(localStorage.getItem("bloxx-coins")).toBe("42");
   } finally { cleanup(); vi.useRealTimers(); }
+});
+
+it("does not offer progress reset for signed-in players", () => {
+  vi.mocked(isSignedIn).mockReturnValue(true);
+  localStorage.setItem("bloxx-stars", "[3,2]");
+  openHome();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  expect(screen.queryByRole("button", { name: "Reset progress" })).not.toBeInTheDocument();
+  expect(screen.getByText("Your saved account progress is protected. Reset progress is available only when playing as a guest.")).toBeInTheDocument();
+  expect(localStorage.getItem("bloxx-stars")).toBe("[3,2]");
+});
+
+it("waits for account restoration before offering a guest reset", () => {
+  vi.mocked(isAccountReady).mockReturnValue(false);
+  openHome();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  expect(screen.queryByRole("button", { name: "Reset progress" })).not.toBeInTheDocument();
+  vi.mocked(isAccountReady).mockReturnValue(true);
+  act(() => { window.dispatchEvent(new Event("bloxx-account")); });
+  expect(screen.getByRole("button", { name: "Reset progress" })).toBeInTheDocument();
+});
+
+it("keeps guest reset confirmed and preserves coins, owned items and settings", () => {
+  localStorage.setItem("bloxx-stars", "[3,2]");
+  localStorage.setItem("bloxx-best", "123");
+  localStorage.setItem("bloxx-endless-best", "456");
+  localStorage.setItem("bloxx-space-best", "789");
+  localStorage.setItem("bloxx-loadout", '{"crane":"red","ownedCranes":["red"]}');
+  openHome();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  const settings = localStorage.getItem("bloxx-settings");
+  fireEvent.click(screen.getByRole("button", { name: "Reset progress" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(localStorage.getItem("bloxx-stars")).toBe("[3,2]");
+  fireEvent.click(screen.getByRole("button", { name: "Reset progress" }));
+  fireEvent.click(screen.getByRole("button", { name: "Erase" }));
+  for (const key of ["bloxx-stars", "bloxx-best", "bloxx-endless-best", "bloxx-space-best"]) expect(localStorage.getItem(key)).toBeNull();
+  expect(localStorage.getItem("bloxx-coins")).toBe("42");
+  expect(localStorage.getItem("bloxx-loadout")).toBe('{"crane":"red","ownedCranes":["red"]}');
+  expect(localStorage.getItem("bloxx-settings")).toBe(settings);
+});
+
+it("blocks an already-open guest reset confirmation if account restoration completes", () => {
+  localStorage.setItem("bloxx-stars", "[3,2]");
+  openHome();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Reset progress" }));
+  const erase = screen.getByRole("button", { name: "Erase" });
+  vi.mocked(isSignedIn).mockReturnValue(true);
+  fireEvent.click(erase);
+  expect(localStorage.getItem("bloxx-stars")).toBe("[3,2]");
+  act(() => { window.dispatchEvent(new Event("bloxx-account")); });
+  expect(screen.queryByRole("button", { name: "Erase" })).not.toBeInTheDocument();
 });

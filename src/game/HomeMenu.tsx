@@ -277,10 +277,12 @@ function SettingsPanel({ onBack, onReset }: { onBack: () => void; onReset: () =>
         try { await deleteMyAccount({ data: { confirm: typed } }); await signOut(); window.alert("Your account has been deleted."); onBack(); }
         catch (e) { window.alert(e instanceof Error ? e.message : "Could not delete your account"); }
       }}>Delete account</Button>}
-      {!confirm ? <Button variant="ghost" className="paper-btn rounded-full" onClick={() => setConfirm(true)}>Reset progress</Button> : (
-        <div className="flex flex-col gap-2"><span>Erase all stars and best scores?</span>
+      {isSignedIn() ? <p className="text-center text-sm">Your saved account progress is protected. Reset progress is available only when playing as a guest.</p>
+        : !isAccountReady() ? <p className="text-center text-sm">Restoring account… Progress reset is unavailable until restoration finishes.</p>
+        : !confirm ? <Button variant="ghost" className="paper-btn rounded-full" onClick={() => setConfirm(true)}>Reset progress</Button> : (
+        <div className="flex flex-col gap-2"><span>Erase stars and best scores on this phone? Coins and owned items will stay.</span>
           <div className="flex gap-2">
-            <Button variant="destructive" className="flex-1 rounded-full" onClick={() => { resetProgress(); onReset(); setConfirm(false); }}>Erase</Button>
+            <Button variant="destructive" className="flex-1 rounded-full" onClick={() => { if (!isAccountReady() || isSignedIn()) { setConfirm(false); return; } resetProgress(); onReset(); setConfirm(false); }}>Erase</Button>
             <Button variant="ghost" className="paper-btn flex-1 rounded-full" onClick={() => setConfirm(false)}>Cancel</Button>
           </div>
         </div>
