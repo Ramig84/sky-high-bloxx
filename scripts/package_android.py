@@ -81,7 +81,7 @@ def package(client=None, android=Path("android")):
         if route not in manifest:
             raise RuntimeError(f"Missing packaged screen: {route}")
     (target / "native-files.json").write_text(json.dumps(manifest, sort_keys=True))
-    java = android / "app/src/main/java/app/lovable/skyhighbloxx/MainActivity.java"
+    java = android / "app/src/main/java/com/moonbeacon/skybloxx/MainActivity.java"
     if not java.is_file():
         raise RuntimeError("Generated Android package path is unexpected")
     shutil.copyfile(MAIN_ACTIVITY, java)

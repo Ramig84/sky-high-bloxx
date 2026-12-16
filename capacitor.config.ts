@@ -4,7 +4,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // Android serves packaged game documents/media under this online origin via
 // MainActivity's exact-path manifest. Accounts, scores and ads stay online.
 const config: CapacitorConfig = {
-  appId: "app.lovable.skyhighbloxx",
+  appId: "com.moonbeacon.skybloxx",
   appName: "Sky Bloxx",
   // CI replaces generated Android web assets with dist/client + CDN media.
   webDir: "public",

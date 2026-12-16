@@ -2,8 +2,8 @@
 // The managed sign-in service only returns to https pages on our own site, so the
 // phone browser lands on /auth/app-return, which hands the result to the app link.
 
-export const APP_SCHEME = "app.lovable.skyhighbloxx";
-export const APP_PACKAGE = "app.lovable.skyhighbloxx";
+export const APP_SCHEME = "com.moonbeacon.skybloxx";
+export const APP_PACKAGE = "com.moonbeacon.skybloxx";
 export const NATIVE_CALLBACK = `${APP_SCHEME}://oauth-callback`;
 export const APP_RETURN_PATH = "/auth/app-return";
 export const PENDING_KEY = "bloxx-native-signin";

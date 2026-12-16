@@ -17,7 +17,7 @@ class AndroidPackagingTests(unittest.TestCase):
                 (folder / "index.html").write_text("<html>Game screen</html>")
             (client / "assets").mkdir()
             (client / "assets/game.js").write_text("console.log('game');")
-            java = android / "app/src/main/java/app/lovable/skyhighbloxx/MainActivity.java"
+            java = android / "app/src/main/java/com/moonbeacon/skybloxx/MainActivity.java"
             java.parent.mkdir(parents=True)
             java.write_text("placeholder")
             class Response:
@@ -40,6 +40,7 @@ class AndroidPackagingTests(unittest.TestCase):
             self.assertNotIn("/api", manifest)
             self.assertEqual(len([p for p in manifest if p.startswith("/__l5e/")]), 27)
             self.assertIn("shouldInterceptRequest", java.read_text())
+            self.assertTrue(java.read_text().startswith("package com.moonbeacon.skybloxx;"))
 
     def test_retries_a_timed_out_media_download(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -49,7 +50,7 @@ class AndroidPackagingTests(unittest.TestCase):
                 folder = client / route
                 folder.mkdir(parents=True, exist_ok=True)
                 (folder / "index.html").write_text("<html></html>")
-            java = android / "app/src/main/java/app/lovable/skyhighbloxx/MainActivity.java"
+            java = android / "app/src/main/java/com/moonbeacon/skybloxx/MainActivity.java"
             java.parent.mkdir(parents=True)
             java.write_text("placeholder")
             class Response:

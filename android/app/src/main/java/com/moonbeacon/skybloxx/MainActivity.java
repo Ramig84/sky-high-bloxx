@@ -1,4 +1,4 @@
-package app.lovable.skyhighbloxx;
+package com.moonbeacon.skybloxx;
 
 import android.os.Bundle;
 import android.webkit.WebResourceRequest;

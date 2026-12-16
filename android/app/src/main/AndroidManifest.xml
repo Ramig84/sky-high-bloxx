@@ -34,7 +34,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="app.lovable.skyhighbloxx" android:host="oauth-callback" />
+                <data android:scheme="com.moonbeacon.skybloxx" android:host="oauth-callback" />
             </intent-filter>
 
         </activity>

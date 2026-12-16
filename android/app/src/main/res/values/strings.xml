@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Sky Bloxx</string>
     <string name="title_activity_main">Sky Bloxx</string>
-    <string name="package_name">app.lovable.skyhighbloxx</string>
-    <string name="custom_url_scheme">app.lovable.skyhighbloxx</string>
+    <string name="package_name">com.moonbeacon.skybloxx</string>
+    <string name="custom_url_scheme">com.moonbeacon.skybloxx</string>
 </resources>

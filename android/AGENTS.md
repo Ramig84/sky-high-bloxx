@@ -1,0 +1,2 @@
+# Android identity
+- Keep the Android package, Java source path, scripts/android/MainActivity.java, scripts/package_android.py and src/game/nativeAuth.ts synchronized; regression-test them together so a package rename cannot strand sign-in or packaging.

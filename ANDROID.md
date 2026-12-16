@@ -51,7 +51,7 @@ Capacitor default icon, download and install the APK from a new build after
 this change; updating the website alone cannot change an installed launcher icon.
 
 1. Create the app in [Play Console](https://play.google.com/console).
-   Package name: `app.lovable.skyhighbloxx`.
+   Package name: `com.moonbeacon.skybloxx`.
 2. **Testing → Internal testing → Create release** and upload the signed AAB.
 3. Keep **Play App Signing** turned on (the default). Your upload key only
    proves uploads come from you.
