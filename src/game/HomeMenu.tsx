@@ -97,9 +97,10 @@ export function HomeMenu({ onCampaign, onEndless, onDaily, onShop, onReset }: { 
   );
 }
 
-const big = "plaque menu-plaque h-auto w-full justify-start gap-3 rounded-none text-xl font-extrabold";
+// One dominant door (Play city), two quieter mode signs, then a single row of tools.
+const mode = "plaque home-mode h-auto w-full gap-3 rounded-none font-extrabold";
 
-const small = "plaque h-14 rounded-none text-sm font-extrabold";
+const tool = "home-tool h-auto flex-col gap-0.5 font-extrabold";
 
 function useTour(utcDay: number) {
   const [t, setT] = useState({ name: DISTRICTS[tourDistrict()]!.name, tomorrow: DISTRICTS[tomorrowDistrict()]!.name, preview: false });
@@ -120,14 +121,14 @@ function MainButtons({ utcDay, onCampaign, onEndless, onDaily, onShop, setPanel,
           <Gift className="h-4 w-4" /> Day {gift.day}/7 · {gift.crane ? "crane won!" : gift.available ? label : "claimed"}
         </Button>
       </div>
-      <Button variant="ghost" className={`${big} home-play`} onClick={onCampaign}><MapIcon className="h-6 w-6" /> Play city</Button>
-      <Button variant="ghost" className={`${big} tour-plaque whitespace-normal`} onClick={onDaily}><CalendarDays className="h-6 w-6 shrink-0" /><span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left leading-tight"><span className="flex w-full items-center justify-between gap-2">District tour<span className="shrink-0 rounded-full border border-current px-2 py-0.5 text-xs font-extrabold">3× coins</span></span><span className="text-xs font-bold opacity-85">Today: {tour.name}{tour.preview ? " preview" : ""}</span><span className="text-xs font-bold opacity-85">Next: {tour.tomorrow}</span></span></Button>
-      <Button variant="ghost" className={big} onClick={onEndless}><InfinityIcon className="h-6 w-6" /> Space Climb<span className="ml-auto text-sm font-bold opacity-90">{best > 0 ? `best ${best.toLocaleString()}` : "new"}</span></Button>
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="ghost" className={small} onClick={() => setPanel("missions")}><ScrollText /> Missions</Button>
-        <Button variant="ghost" className={small} onClick={onShop}><Store /> Market</Button>
-        <Button variant="ghost" className={small} onClick={() => setPanel("leaderboard")}><Trophy /> Scores</Button>
-        <Button variant="ghost" className={small} onClick={() => setPanel("settings")}><Cog /> Settings</Button>
+      <Button variant="ghost" className={`${mode} home-play justify-center`} onClick={onCampaign}><MapIcon className="h-7 w-7 shrink-0" /> Play city</Button>
+      <Button variant="ghost" className={`${mode} home-minor justify-start whitespace-normal`} onClick={onDaily}><CalendarDays className="h-5 w-5 shrink-0" /><span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left leading-tight"><span className="flex w-full items-center justify-between gap-2">District tour<span className="home-tag shrink-0">3× coins</span></span><span className="home-sub">Today: {tour.name}{tour.preview ? " preview" : ""} · Next: {tour.tomorrow}</span></span></Button>
+      <Button variant="ghost" className={`${mode} home-minor justify-start`} onClick={onEndless}><InfinityIcon className="h-5 w-5 shrink-0" /> Space Climb<span className="home-sub ml-auto">{best > 0 ? `best ${best.toLocaleString()}` : "new"}</span></Button>
+      <div className="home-tools grid grid-cols-4 gap-1.5">
+        <Button variant="ghost" className={tool} onClick={() => setPanel("missions")}><ScrollText /> Missions</Button>
+        <Button variant="ghost" className={tool} onClick={onShop}><Store /> Market</Button>
+        <Button variant="ghost" className={tool} onClick={() => setPanel("leaderboard")}><Trophy /> Scores</Button>
+        <Button variant="ghost" className={tool} onClick={() => setPanel("settings")}><Cog /> Settings</Button>
       </div>
       {!isAccountReady()
         ? <Button variant="ghost" className="home-account" disabled>Restoring account…</Button>
