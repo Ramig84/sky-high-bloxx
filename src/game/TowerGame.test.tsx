@@ -128,13 +128,14 @@ describe("rain-slick landing", () => {
   const drawnFloorX = () => translate.mock.calls.filter(call => call[1] === FLOOR_Y).map(call => (call[0] as number) - CENTRE).at(-1);
   it("slides the drawn floor from touch-down to its judged position without moving the judged position", () => {
     let verified = false;
+    // jsdom has no Web Animations; coin sprites are not under test here.
+    Element.prototype.animate = vi.fn(() => ({ onfinish: null, cancel: vi.fn() })) as unknown as Element["animate"];
     for (let wait = 2; wait < 80 && !verified; wait += 3) {
       const view = render(<TowerGame level={60} onMap={vi.fn()} onComplete={vi.fn()} />);
       for (let i = 0; i < wait; i++) frame(16);
       fireEvent(view.container.querySelector(".game-viewport") as HTMLElement, new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
       for (let i = 0; i < 120 && floors().length === 0 && (state() as unknown as { lives: number }).lives === 3; i++) frame(8);
       const landed = floors()[0]?.x;
-      console.log(wait, landed, (state() as unknown as { lives: number; held: boolean }).lives, state().held, state().t);
       if (landed !== undefined && Math.abs(landed) > 8) {
         const first = drawnFloorX();
         expect(first).toBeDefined();
