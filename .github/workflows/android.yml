@@ -55,6 +55,10 @@ jobs:
       - name: Install dependencies
         run: bun install
 
+      # Release gate: a single failing regression test stops the run before anything is packaged.
+      - name: Run all regression tests
+        run: bun run test
+
       - name: Build packaged game content
         run: bun run build
 
@@ -135,6 +139,17 @@ jobs:
             -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" \
             android/app/build/outputs/bundle/release/app-release.aab "$ALIAS"
           jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab
+
+      # Same permanent key as the AAB, so every testing build installs over the previous one.
+      - name: Sign testing APK
+        if: ${{ env.SIGNING_READY == 'true' }}
+        run: |
+          ALIAS="${KEY_ALIAS:-skybloxx}"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/keystore.jks" --ks-key-alias "$ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD "$APK"
+          "$APKSIGNER" verify --print-certs "$APK"
 
       - name: Upload APK (testing)
         uses: actions/upload-artifact@v4

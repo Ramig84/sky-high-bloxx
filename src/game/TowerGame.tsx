@@ -36,7 +36,7 @@ import { finishRun, startRun } from "./account";
 import { recordRun } from "./missions";
 import { CoinCollector, type CoinCollectorHandle } from "./CoinCollector";
 import { AdPlaceholder } from "./AdPlaceholder";
-import { extraLifeOffer, fiveLevelOffer, type AdPlacement } from "./adPlacements";
+import { extraLifeOffer, levelBreakAdMoment, type AdPlacement } from "./adPlacements";
 import { canBankRun } from "./runPolicy";
 import { atmosphereArtwork, drawAtmosphere, jadeTinted } from "./paintedAtmosphere";
 import { starPainting } from "./derivedArtwork";
@@ -131,7 +131,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
   const manualPaused = useRef(false);
   const activityPaused = useRef(false);
   const clockReset = useRef(0);
-  const [pauseView, setPauseView] = useState<"paused" | "leave" | null>(null);
+  const [pauseView, setPauseView] = useState<"paused" | "leave" | "restart" | null>(null);
   const pause = () => { manualPaused.current = true; setPauseView("paused"); };
   const resume = () => { clockReset.current++; manualPaused.current = false; setPauseView(null); };
   useEffect(() => {
@@ -153,7 +153,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
   const runGeneration = useRef(0);
   const [hud, setHud] = useState<Hud>({ score: 0, floors: 0, lives: 3, combo: 0, best: 0, over: false, won: false, stars: 0, coins: 0, msg: "", msgKey: 0 });
   useEffect(() => {
-    if (fiveLevelOffer(levelIndex, hud.won, endless, daily)) {
+    if (levelBreakAdMoment(levelIndex, hud.won, endless, daily) === "level-clear") {
       adPaused.current = true;
       setAdPlacement("five-levels");
     }
@@ -1084,15 +1084,20 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
           </div>
         </div>
       )}
-      {pauseView && <div className="absolute inset-0 z-40 flex items-center justify-center bg-game-shell/50 p-6" role="dialog" aria-modal="true" aria-label={pauseView === "leave" ? "Leave game?" : "Game paused"} onPointerDown={e => e.stopPropagation()}>
+      {pauseView && <div className="absolute inset-0 z-40 flex items-center justify-center bg-game-shell/50 p-6" role="dialog" aria-modal="true" aria-label={pauseView === "leave" ? "Leave game?" : pauseView === "restart" ? "Restart level?" : "Game paused"} onPointerDown={e => e.stopPropagation()}>
         <div className="game-dialog hud-pill w-full max-w-xs items-center gap-4 p-6 text-center">
-          <h2 className="text-2xl font-extrabold" onClick={() => { if (diagTap()) setDiag({ open: true }); }}>{pauseView === "leave" ? "Leave game?" : "Paused"}</h2>
+          <h2 className="text-2xl font-extrabold" onClick={() => { if (diagTap()) setDiag({ open: true }); }}>{pauseView === "leave" ? "Leave game?" : pauseView === "restart" ? "Restart level?" : "Paused"}</h2>
           {pauseView === "leave" ? <>
             <p className="text-sm">Your unfinished tower and its pending coins will be lost. Your wallet and completed rewards stay safe.</p>
             <Button variant="ghost" className="plaque h-12 w-full rounded-none font-semibold" onClick={() => setPauseView("paused")}>Keep playing</Button>
             <Button variant="ghost" className="paper-btn h-12 w-full" onClick={onMap}>Leave game</Button>
+          </> : pauseView === "restart" ? <>
+            <p className="text-sm">Your unfinished tower and its pending coins will be lost. Your wallet and completed rewards stay safe.</p>
+            <Button variant="ghost" className="plaque h-12 w-full rounded-none font-semibold" onClick={() => setPauseView("paused")}>Keep playing</Button>
+            <Button variant="ghost" className="paper-btn h-12 w-full" onClick={() => api.current.restart()}><RotateCcw className="h-5 w-5" /> Restart level</Button>
           </> : <>
             <Button variant="ghost" className="plaque h-12 w-full rounded-none font-semibold" onClick={resume}><Play className="h-5 w-5" /> Resume</Button>
+            <Button variant="ghost" className="paper-btn h-12 w-full" onClick={() => (hud.floors > 0 ? setPauseView("restart") : api.current.restart())}><RotateCcw className="h-5 w-5" /> Restart</Button>
             <Button variant="ghost" className="paper-btn h-12 w-full" onClick={() => { const m = !muted; setMuted(m); api.current.mute(m); }}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />} {muted ? "Sound off" : "Sound on"}</Button>
             <Button variant="ghost" className="paper-btn h-12 w-full" onClick={() => setPauseView("leave")}><ArrowLeft className="h-5 w-5" /> {endless || daily ? "Home" : "City map"}</Button>
           </>}

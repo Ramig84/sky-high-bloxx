@@ -121,6 +121,39 @@ describe("game renderer lifecycle", () => {
   });
 });
 
+describe("pause menu restart", () => {
+  it("restarts an untouched level straight from the pause menu", () => {
+    const view = game();
+    frame(16);
+    fireEvent.click(view.getByRole("button", { name: "Pause game" }));
+    fireEvent.click(view.getByRole("button", { name: "Restart" }));
+    expect(view.queryByRole("dialog")).toBeNull();
+    frame(16);
+    const before = state().t;
+    frame(16);
+    expect(state().t).toBeGreaterThan(before);
+  });
+  it("asks before discarding a tower that already has floors, and keeps it on Keep playing", () => {
+    Element.prototype.animate = vi.fn(() => ({ onfinish: null, cancel: vi.fn() })) as unknown as Element["animate"];
+    const view = game();
+    frame(16);
+    const s = state() as unknown as { floors: unknown[] };
+    fireEvent(view.container.querySelector(".game-surface") as HTMLElement, new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    for (let i = 0; i < 240 && s.floors.length === 0; i++) frame(16);
+    expect(s.floors.length).toBe(1);
+    fireEvent.click(view.getByRole("button", { name: "Pause game" }));
+    fireEvent.click(view.getByRole("button", { name: "Restart" }));
+    expect(view.getByRole("dialog", { name: "Restart level?" })).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "Keep playing" }));
+    expect(view.getByRole("dialog", { name: "Game paused" })).toBeTruthy();
+    expect((state() as unknown as { floors: unknown[] }).floors.length).toBe(1);
+    fireEvent.click(view.getByRole("button", { name: "Restart" }));
+    fireEvent.click(view.getByRole("button", { name: "Restart level" }));
+    expect(view.queryByRole("dialog")).toBeNull();
+    expect((state() as unknown as { floors: unknown[] }).floors.length).toBe(0);
+  });
+});
+
 describe("rain-slick landing", () => {
   // Rail Yard level 1: off-centre landings slip 3 px outward.
   const SLIP = 3, FLOOR_Y = 509;

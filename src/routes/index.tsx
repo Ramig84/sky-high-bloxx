@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { setAmbience, setMusic, sfx, unlockAudio } from "@/game/audio";
 import { TowerGame } from "@/game/TowerGame";
 import { CityMap } from "@/game/CityMap";
@@ -9,6 +9,8 @@ import { submitScore } from "@/game/leaderboard";
 import { DISTRICTS, LEVELS_PER_DISTRICT, TOTAL_LEVELS, levelSpec, loadStars, recordStars, saveStars } from "@/game/levels";
 import { Preloader } from "@/game/Preloader";
 import { DistrictCelebration } from "@/game/DistrictCelebration";
+import { AdPlaceholder } from "@/game/AdPlaceholder";
+import { levelBreakAdMoment } from "@/game/adPlacements";
 import { celebrateAssets, homeAssets, endlessAssets, levelAssets, mapAssets, preload, shopAssets } from "@/game/preload";
 import { blockSource, craneSource } from "@/game/shopArtwork";
 import { SPACE_SKY_IMAGES } from "@/game/spaceArtwork";
@@ -40,6 +42,11 @@ function Home() {
   const [lastDistrict, setLastDistrict] = useState(-1);
   const [stars, setStars] = useState(loadStars);
   const home = () => setScreen({ kind: "home" });
+  // A district-final level's ad break is owed once and plays as the player leaves the celebration.
+  const adOwed = useRef(false);
+  const [afterAd, setAfterAd] = useState<{ go: () => void } | null>(null);
+  const leaveWithAd = (go: () => void) => { if (adOwed.current) { adOwed.current = false; setAfterAd({ go }); } else go(); };
+  const levelBreakAd = afterAd && <AdPlaceholder placement="five-levels" onClose={() => { setAfterAd(null); afterAd.go(); }} />;
   const menu = screen.kind === "home" || screen.kind === "map" || screen.kind === "celebrate";
   useEffect(() => { if (menu) { setMusic(true, 0.35); setAmbience(["birds"]); } }, [menu]);
   useEffect(() => {
@@ -89,21 +96,23 @@ function Home() {
   );
   if (screen.kind === "celebrate") {
     const d = screen.district, nxt = DISTRICTS[d + 1];
-    return (
+    return (<>
       <Preloader key={`c${d}`} assets={() => celebrateAssets(DISTRICTS[d]!.id, nxt?.id ?? null)}>
-        <DistrictCelebration district={d} stars={stars} onNext={nxt ? () => setScreen({ kind: "level", level: (d + 1) * LEVELS_PER_DISTRICT }) : undefined}
-          onMap={() => { setLastDistrict(Math.min(d + 1, DISTRICTS.length - 1)); setScreen({ kind: "map" }); }} />
+        <DistrictCelebration district={d} stars={stars} onNext={nxt ? () => leaveWithAd(() => setScreen({ kind: "level", level: (d + 1) * LEVELS_PER_DISTRICT })) : undefined}
+          onMap={() => leaveWithAd(() => { setLastDistrict(Math.min(d + 1, DISTRICTS.length - 1)); setScreen({ kind: "map" }); })} />
       </Preloader>
-    );
+      {levelBreakAd}
+    </>);
   }
   const level = screen.level;
   const districtEnd = !screen.daily && level % LEVELS_PER_DISTRICT === LEVELS_PER_DISTRICT - 1;
-  return (
+  return (<>
     <Preloader key={`${level}-${screen.daily ? "daily" : "city"}`} assets={() => levelAssets(DISTRICTS[levelSpec(level).district]!.id, loadoutAssets())}>
       <TowerGame level={level} daily={screen.daily === true}
-        onMap={() => { if (screen.daily) home(); else { setLastDistrict(Math.floor(level / LEVELS_PER_DISTRICT)); setScreen({ kind: "map" }); } }}
+        onMap={() => leaveWithAd(() => { if (screen.daily) home(); else { setLastDistrict(Math.floor(level / LEVELS_PER_DISTRICT)); setScreen({ kind: "map" }); } })}
         onNext={districtEnd ? () => setScreen({ kind: "celebrate", district: Math.floor(level / LEVELS_PER_DISTRICT) }) : !screen.daily && level + 1 < TOTAL_LEVELS ? () => setScreen({ kind: "level", level: level + 1 }) : undefined}
-        onComplete={n => { if (!screen.daily) setStars(p => { const next = recordStars(p, level, n); if (next !== p) { saveStars(next); void pushProgress(next); } return next; }); }} />
+        onComplete={n => { if (levelBreakAdMoment(level, true, false, screen.daily === true) === "after-celebration") adOwed.current = true; if (!screen.daily) setStars(p => { const next = recordStars(p, level, n); if (next !== p) { saveStars(next); void pushProgress(next); } return next; }); }} />
     </Preloader>
-  );
+    {levelBreakAd}
+  </>);
 }
