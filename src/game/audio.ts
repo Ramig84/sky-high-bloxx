@@ -62,8 +62,9 @@ let ctx: AudioContext | null = null;
 const buffers = new Map<Sound, Promise<AudioBuffer | null>>();
 const loops = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
 let appPaused = false;
-let focused = true, pagePresent = true;
-const audible = () => !diagState().silent && typeof document !== "undefined" && audioMayPlay(document.visibilityState === "visible", focused, pagePresent, !appPaused);
+let focused = typeof document !== "undefined" && document.hasFocus(), pagePresent = true;
+let nativePlatform = false;
+const audible = () => !diagState().silent && typeof document !== "undefined" && audioMayPlay(document.visibilityState === "visible", focused && (nativePlatform || document.hasFocus()), pagePresent, !appPaused);
 let musicBus: GainNode | null = null, effectsBus: GainNode | null = null;
 // Duck stages sit after the player-volume buses, so ducking never fights settings or app silencing.
 let musicDuck: GainNode | null = null, ambienceDuck: GainNode | null = null;
@@ -125,6 +126,7 @@ if (typeof window !== "undefined") {
   // Android WebView does not always report background; the native app state is authoritative.
   void import("@capacitor/core").then(({ Capacitor }) => {
     if (!Capacitor.isNativePlatform()) return;
+    nativePlatform = true;
     return import("@capacitor/app").then(({ App }) => {
       void App.addListener("pause", () => { appPaused = true; syncVisibility(); });
       void App.addListener("resume", () => { appPaused = false; syncVisibility(); });
@@ -136,6 +138,13 @@ if (typeof window !== "undefined") {
   window.addEventListener("pageshow", () => { pagePresent = true; syncVisibility(); });
   window.addEventListener("blur", () => { focused = false; syncVisibility(); });
   window.addEventListener("focus", () => { focused = true; syncVisibility(); });
+  // Moving into the host chat can miss an iframe blur; never rely on that event alone.
+  const focusWatch = window.setInterval(() => {
+    if (nativePlatform || !ctx) return;
+    const current = document.hasFocus();
+    if (current !== focused) { focused = current; syncVisibility(); }
+  }, 200);
+  if (import.meta.hot) import.meta.hot.dispose(() => window.clearInterval(focusWatch));
   const unlock = () => { const c = context(); if (c && c.state === "running") for (const ev of ["touchend", "click", "keydown", "pointerup"]) window.removeEventListener(ev, unlock, true); };
   for (const ev of ["touchend", "click", "keydown", "pointerup"]) window.addEventListener(ev, unlock, true);
 }

@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Preview chat-focus silence verified in an iframe: silent startup, return-to-game playback and silence even with blur suppressed; 281 tests pass. Approved mix and native activity listeners unchanged; no phone build requested.
+- [x] Remember chat-audio silencing as a requirement across all the user’s projects and games; other projects are not modified here.
 - [x] Corrected Space Climb coin preview after collapse and isolated wallet arrivals; each bundle labels its own amount. 17 focused tests pass, including stale-arrival resets; five real touch landings matched exact coin totals (22, 44, 66, 88, 102). No rewards changed or Android build requested; physical-phone verification remains pending.
 - [x] Refined the rejected wind cue: smaller muted painted poses with dissolves, single-line bounded warning, shared scenery direction, four-drop groups with a held-only signalled turn. Force magnitude/rewards unchanged; 181 game tests pass and portrait touch releases/pause verified. No Android build requested; final phone appearance awaits user review.
 - [x] Animated the wind cue through six authored painted poses, with “Wind on release” before drop and actual-direction warning during descent. 177 game tests pass; real Home→Map→Market→touch drop browser flow verified with no errors. Wind physics unchanged; no Android workflow.
