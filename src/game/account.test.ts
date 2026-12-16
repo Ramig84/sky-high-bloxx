@@ -54,3 +54,35 @@ it("does not mark a rejected reward completion as a finished score ticket", asyn
   await expect(account.finishRun(Promise.resolve("real-run"), { floors: 25, perfects: 4, stars: 0 }, 382)).rejects.toThrow("Offline");
   expect(await account.lastFinishedRun).toBeNull();
 });
+
+it.each([
+  { name: "daily gift", invoke: (a: typeof import("./account")) => a.claimGift() },
+  { name: "mission list", invoke: (a: typeof import("./account")) => a.missionStatus() },
+  { name: "mission claim", invoke: (a: typeof import("./account")) => a.claimMission("floors") },
+])("rejects a failed $name request without clearing the account or awarding local coins", async ({ invoke }) => {
+  const account = await import("./account");
+  await account.syncAccount();
+  localStorage.setItem("bloxx-coins", "42");
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: new Error("Offline") });
+  await expect(invoke(account)).rejects.toThrow("Offline");
+  expect(account.isSignedIn()).toBe(true);
+  expect(localStorage.getItem("bloxx-coins")).toBe("42");
+});
+
+it("preserves the account and cached wallet when sign-out fails", async () => {
+  const account = await import("./account");
+  await account.syncAccount();
+  localStorage.setItem("bloxx-coins", "42");
+  mocks.signOut.mockResolvedValueOnce({ error: new Error("Offline") });
+  await expect(account.signOut()).rejects.toThrow("Offline");
+  expect(account.isSignedIn()).toBe(true);
+  expect(localStorage.getItem("bloxx-coins")).toBe("42");
+});
+
+it("does not treat a missing gift confirmation as a successful claim", async () => {
+  const account = await import("./account");
+  await account.syncAccount();
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+  await expect(account.claimGift()).rejects.toThrow("could not be confirmed");
+  expect(localStorage.getItem("bloxx-gift")).toBeNull();
+});

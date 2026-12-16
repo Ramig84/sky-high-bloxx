@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Shop } from "./Shop";
 import { addCoins, coins, loadLoadout, saveLoadout } from "./wallet";
-import { ACCOUNT_EVENT, buyOrEquip, isSignedIn } from "./account";
+import { ACCOUNT_EVENT, buyOrEquip, isSignedIn, signIn } from "./account";
 
 vi.mock("./account", () => ({ ACCOUNT_EVENT: "bloxx-account", buyOrEquip: vi.fn(), isSignedIn: vi.fn(), signIn: vi.fn() }));
 vi.mock("./CranePreview", () => ({ CranePreview: () => null }));
@@ -16,6 +16,18 @@ function inspect(name: string, state: string) {
 }
 
 describe("Market ownership and equip", () => {
+  it("shows a sign-in failure and permits retry without changing the wallet", async () => {
+    addCoins(42);
+    vi.mocked(signIn).mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce(undefined);
+    render(<Shop onBack={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(coins()).toBe(42);
+  });
+
   it("refreshes balance and owned selection while keeping the item preview open", () => {
     render(<Shop onBack={() => {}} />);
     const dialog = inspect("Firehouse Red", "2500 coins");

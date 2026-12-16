@@ -16,10 +16,11 @@ import { SPACE_BEST_KEY, SPACE_ZONES } from "./spaceClimb";
 import { coin, craneSource } from "./shopArtwork";
 import { DAILY_REWARDS, GIFT_KEY, claimDailyReward, coins, giftAvailable, nextRewardDay } from "./wallet";
 import { CoinCollector, type CoinCollectorHandle } from "./CoinCollector";
-import { ACCOUNT_EVENT, claimGift, claimMission, isAccountReady, isSignedIn, missionStatus, signIn, signOut, type MissionStatus } from "./account";
+import { ACCOUNT_EVENT, claimGift, claimMission, isAccountReady, isSignedIn, missionStatus, signOut, type MissionStatus } from "./account";
 import { MISSION_LABELS, claimGuestMission, missionProgress, missionsClaimed, missionsForDay, type MissionKind } from "./missions";
 import { AdPlacementTests } from "./AdPlaceholder";
 import { deleteMyAccount } from "./account.functions";
+import { useSignInFeedback } from "./useSignInFeedback";
 
 type Panel = "home" | "leaderboard" | "settings" | "missions";
 
@@ -29,6 +30,7 @@ export function HomeMenu({ onCampaign, onEndless, onDaily, onShop, onReset }: { 
   const [, refresh] = useState(0);
   const [gift, setGift] = useState({ available: false, day: 1, reward: 0, crane: false });
   const [showMap, setShowMap] = useState(false);
+  const [giftError, setGiftError] = useState("");
   const collector = useRef<CoinCollectorHandle>(null);
   const rewardTarget = useRef<HTMLImageElement>(null);
   const rewardCounter = useRef<HTMLElement>(null);
@@ -37,11 +39,13 @@ export function HomeMenu({ onCampaign, onEndless, onDaily, onShop, onReset }: { 
   const claimGiftNow = () => {
     if (!giftAvailable() || collecting.current) return;
     collecting.current = true;
+    setGiftError("");
     const before = coins();
     const bounds = document.querySelector(".reward-tile.is-today img")?.getBoundingClientRect();
     const source = { x: bounds ? bounds.left + bounds.width / 2 : window.innerWidth / 2, y: bounds ? bounds.top + bounds.height / 2 : window.innerHeight / 2 };
     const done = (r: { day: number; reward: number; crane: boolean; claimed: boolean } | null) => {
-      if (!r || r.claimed) { collecting.current = false; setGift(g => ({ ...g, available: false })); return; }
+      if (!r) { collecting.current = false; setGiftError("Couldn't confirm your daily reward. Tap Claim again."); return; }
+      if (r.claimed) { collecting.current = false; setGift(g => ({ ...g, available: false })); return; }
       localStorage.setItem(GIFT_KEY, JSON.stringify({ day: new Date().toISOString().slice(0, 10), count: r.day }));
       setGift({ available: false, day: r.day, reward: r.reward, crane: r.crane });
       const finish = () => { collecting.current = false; setBalance(coins()); };
@@ -49,7 +53,7 @@ export function HomeMenu({ onCampaign, onEndless, onDaily, onShop, onReset }: { 
       if (r.reward > 0 && target && counter && collector.current) collector.current.collect({ source, target, counter, from: before, to: coins(), onComplete: finish });
       else finish();
     };
-    if (isSignedIn()) void claimGift().then(done).catch(() => { collecting.current = false; });
+    if (isSignedIn()) void claimGift().then(done).catch(() => { collecting.current = false; setGiftError("Couldn't claim your daily reward. Check your connection and tap Claim again."); });
     else done(claimDailyReward());
   };
   useEffect(() => {
@@ -76,7 +80,7 @@ export function HomeMenu({ onCampaign, onEndless, onDaily, onShop, onReset }: { 
         <div className="absolute inset-0 flex flex-col items-center home-content gap-4 overflow-y-auto px-5 pb-8 pt-[max(3.75rem,calc(env(safe-area-inset-top)+3rem))]">
           <img src={art.logoSrc} alt="Sky Bloxx" className="home-logo w-72 drop-shadow-md" />
           {panel === "home" && <MainButtons onCampaign={onCampaign} onEndless={onEndless} onDaily={onDaily} onShop={onShop} setPanel={setPanel} gift={gift} balance={balance} onGift={() => setShowMap(true)} />}
-          {showMap && <RewardMap gift={gift} balance={balance} targetRef={rewardTarget} counterRef={rewardCounter} onClaim={claimGiftNow} onClose={() => { collector.current?.clear(); collecting.current = false; setBalance(coins()); setShowMap(false); }} />}
+          {showMap && <RewardMap gift={gift} balance={balance} error={giftError} targetRef={rewardTarget} counterRef={rewardCounter} onClaim={claimGiftNow} onClose={() => { collector.current?.clear(); collecting.current = false; setBalance(coins()); setGiftError(""); setShowMap(false); }} />}
           <CoinCollector ref={collector} />
           {panel === "missions" && <MissionsPanel collector={collector} onBack={() => { setBalance(coins()); setPanel("home"); }} />}
           {panel === "leaderboard" && <Leaderboard onBack={() => setPanel("home")} />}
@@ -98,6 +102,7 @@ function useTour() {
 }
 
 function MainButtons({ onCampaign, onEndless, onDaily, onShop, setPanel, gift, balance, onGift }: { onCampaign: () => void; onEndless: () => void; onDaily: () => void; onShop: () => void; setPanel: (p: Panel) => void; gift: { available: boolean; day: number; reward: number; crane: boolean }; balance: number; onGift: () => void }) {
+  const login = useSignInFeedback();
   const best = typeof window === "undefined" ? 0 : Number(localStorage.getItem(SPACE_BEST_KEY) || 0);
   const tour = useTour();
   const label = gift.day === 7 ? "crane!" : `+${DAILY_REWARDS[gift.day - 1] ?? 100}`;
@@ -122,7 +127,8 @@ function MainButtons({ onCampaign, onEndless, onDaily, onShop, setPanel, gift, b
         ? <Button variant="ghost" className="home-account" disabled>Restoring account…</Button>
         : isSignedIn()
           ? <Button variant="ghost" className="home-account" onClick={() => setPanel("settings")}><Cog className="h-4 w-4" />{loadSettings().name}</Button>
-          : <Button variant="ghost" className="home-account" onClick={() => void signIn().catch(() => {})}>Sign in with Google to save coins</Button>}
+          : <Button variant="ghost" className="home-account" disabled={login.busy} aria-busy={login.busy} onClick={() => void login.start()}>Sign in with Google to save coins</Button>}
+      {!isSignedIn() && login.error && <p role="alert" className="market-note">{login.error}</p>}
     </div>
   );
 }
@@ -130,14 +136,16 @@ function MainButtons({ onCampaign, onEndless, onDaily, onShop, setPanel, gift, b
 function MissionsPanel({ collector, onBack }: { collector: RefObject<CoinCollectorHandle | null>; onBack: () => void }) {
   const [rows, setRows] = useState<MissionStatus[]>([]);
   const [busy, setBusy] = useState<MissionKind | null>(null);
+  const [error, setError] = useState("");
   const target = useRef<HTMLImageElement>(null);
   const counter = useRef<HTMLElement>(null);
   const load = () => {
+    setError("");
     if (isSignedIn()) {
       void missionStatus().then(server => {
         if (server) setRows(server);
-        else setRows(guestRows());
-      }).catch(() => setRows(guestRows()));
+        else { setRows([]); setError("Couldn't load your account missions. Check your connection and retry."); }
+      }).catch(() => { setRows([]); setError("Couldn't load your account missions. Check your connection and retry."); });
     } else setRows(guestRows());
   };
   const guestRows = (): MissionStatus[] => {
@@ -148,6 +156,7 @@ function MissionsPanel({ collector, onBack }: { collector: RefObject<CoinCollect
   const claim = (kind: MissionKind, e: React.MouseEvent) => {
     if (busy) return;
     setBusy(kind);
+    setError("");
     const before = coins();
     const bounds = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const source = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
@@ -157,7 +166,10 @@ function MissionsPanel({ collector, onBack }: { collector: RefObject<CoinCollect
       const t = target.current, c = counter.current;
       if (reward > 0 && t && c && collector.current) collector.current.collect({ source, target: t, counter: c, from: before, to: coins() });
     };
-    if (isSignedIn()) void claimMission(kind).then(r => done(r && !r.claimed ? r.reward : 0)).catch(() => setBusy(null));
+    if (isSignedIn()) void claimMission(kind).then(r => {
+      if (!r) { setBusy(null); setError("Couldn't confirm your mission reward. Tap Claim again."); return; }
+      done(!r.claimed ? r.reward : 0);
+    }).catch(() => { setBusy(null); setError("Couldn't claim your mission reward. Check your connection and tap Claim again."); });
     else done(claimGuestMission(kind));
   };
   return (
@@ -165,6 +177,7 @@ function MissionsPanel({ collector, onBack }: { collector: RefObject<CoinCollect
       <span className="text-2xl font-extrabold">Daily missions</span>
       <span className="hud-label">New missions every day — same for every builder.</span>
       <div className="reward-wallet self-center" aria-label="Coin balance"><img ref={target} src={coin} alt="" /><strong ref={counter}>{coins().toLocaleString()}</strong></div>
+      {error && <><p role="alert" className="text-center text-sm">{error}</p>{rows.length === 0 && <Button variant="ghost" className="paper-btn" onClick={load}>Retry missions</Button>}</>}
       <ul className="mt-1 flex w-full flex-col gap-2">
         {rows.map(m => {
           const ready = !m.claimed && m.progress >= m.goal;
@@ -226,6 +239,7 @@ function Leaderboard({ onBack }: { onBack: () => void }) {
 function SettingsPanel({ onBack, onReset }: { onBack: () => void; onReset: () => void }) {
   const [s, setS] = useState<Settings>(loadSettings);
   const [confirm, setConfirm] = useState(false);
+  const [accountError, setAccountError] = useState("");
   const update = (p: Partial<Settings>) => { const n = { ...s, ...p }; setS(n); saveSettings(n); setMusic(true, 0.35, currentMusic()); };
   const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => (
     <Button variant="ghost" className="flex items-center justify-between rounded px-1 py-2 text-lg" onClick={() => set(!on)} aria-pressed={on}>
@@ -246,7 +260,8 @@ function SettingsPanel({ onBack, onReset }: { onBack: () => void; onReset: () =>
         <Slider aria-label="Sound effects volume" min={0} max={100} step={1} value={[s.sound ? Math.round(s.soundVolume * 100) : 0]} onValueChange={([v]) => update({ sound: true, soundVolume: (v ?? 0) / 100 })} onValueCommit={() => void sfx("drop", 0.55)} />
       </label>
       <Toggle label="Vibration" on={s.vibrate} set={v => update({ vibrate: v })} />
-      {isSignedIn() && <Button variant="ghost" className="paper-btn" onClick={() => void signOut().then(onBack)}>Sign out</Button>}
+      {isSignedIn() && <Button variant="ghost" className="paper-btn" onClick={() => { setAccountError(""); void signOut().then(onBack).catch(() => setAccountError("Couldn't sign out. Check your connection and try again.")); }}>Sign out</Button>}
+      {accountError && <p role="alert" className="text-center text-sm">{accountError}</p>}
       {import.meta.env.DEV && <AdPlacementTests />}
       <div className="flex justify-center gap-4 text-sm underline">
         <a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a>
@@ -270,7 +285,7 @@ function SettingsPanel({ onBack, onReset }: { onBack: () => void; onReset: () =>
   );
 }
 
-function RewardMap({ gift, balance, targetRef, counterRef, onClaim, onClose }: { gift: { available: boolean; day: number; reward: number; crane: boolean }; balance: number; targetRef: RefObject<HTMLImageElement | null>; counterRef: RefObject<HTMLElement | null>; onClaim: () => void; onClose: () => void }) {
+function RewardMap({ gift, balance, error, targetRef, counterRef, onClaim, onClose }: { gift: { available: boolean; day: number; reward: number; crane: boolean }; balance: number; error: string; targetRef: RefObject<HTMLImageElement | null>; counterRef: RefObject<HTMLElement | null>; onClaim: () => void; onClose: () => void }) {
   return (
     <div className="reward-backdrop" role="dialog" aria-label="Daily rewards" onClick={onClose}>
       <div className="reward-map hud-pill" onClick={e => e.stopPropagation()}>
@@ -291,6 +306,7 @@ function RewardMap({ gift, balance, targetRef, counterRef, onClaim, onClose }: {
           })}
           <div className="reward-tile is-mystery"><span>Next week</span><b className="text-2xl">?</b><b>Mystery</b></div>
         </div>
+        {error && <p role="alert" className="text-center text-sm">{error}</p>}
         {gift.available
           ? <Button variant="ghost" className="plaque h-14 w-full rounded-none text-lg font-extrabold" onClick={onClaim}>Claim day {gift.day}</Button>
           : <Button variant="ghost" className="plaque h-12 w-full rounded-none font-extrabold" onClick={onClose}>{gift.crane ? "Festival Crane won!" : gift.reward ? `+${gift.reward} coins!` : "Come back tomorrow"}</Button>}

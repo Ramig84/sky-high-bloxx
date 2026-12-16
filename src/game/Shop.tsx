@@ -3,11 +3,13 @@ import { ArrowLeft, Check, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BLOCK_ITEMS, CRANE_ITEMS, coin, marketSign, type ShopItem } from "./shopArtwork";
 import { coins, loadLoadout, saveLoadout, type Loadout } from "./wallet";
-import { ACCOUNT_EVENT, buyOrEquip, isSignedIn, signIn } from "./account";
+import { ACCOUNT_EVENT, buyOrEquip, isSignedIn } from "./account";
 import { CranePreview } from "./CranePreview";
+import { useSignInFeedback } from "./useSignInFeedback";
 
 type Tab = "crane" | "block";
 export function Shop({ onBack }: { onBack: () => void }) {
+  const login = useSignInFeedback();
   const [tab, setTab] = useState<Tab>("crane");
   const [balance, setBalance] = useState(coins);
   const [loadout, setLoadout] = useState<Loadout>(loadLoadout);
@@ -55,7 +57,8 @@ export function Shop({ onBack }: { onBack: () => void }) {
           <Button variant="ghost" role="tab" aria-selected={tab === "crane"} className={tab === "crane" ? "is-active" : ""} onClick={() => setTab("crane")}>Cranes</Button>
           <Button variant="ghost" role="tab" aria-selected={tab === "block"} className={tab === "block" ? "is-active" : ""} onClick={() => setTab("block")}>Tower styles</Button>
         </div>
-        {!signedIn && <Button variant="ghost" className="plaque mx-auto mb-3 flex h-14 w-full max-w-xs rounded-none font-extrabold" onClick={() => void signIn().catch(() => {})}>Sign in with Google</Button>}
+        {!signedIn && <Button variant="ghost" className="plaque mx-auto mb-3 flex h-14 w-full max-w-xs rounded-none font-extrabold" disabled={login.busy} aria-busy={login.busy} onClick={() => void login.start()}>Sign in with Google</Button>}
+        {!signedIn && login.error && <p className="market-note" role="alert">{login.error}</p>}
         {note && <p className="market-note" role="status">{note}</p>}
         <div className="market-grid">
           {items.map(item => { const has = owned.includes(item.id), active = selected === item.id; return (

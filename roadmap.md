@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Retryable Home/Market sign-in, daily gift and mission errors; failed reward requests never fall back to guest missions, and failed sign-out preserves account/wallet. 308 tests and compilation pass; phone-sized browser verifies blocked sign-in/retry without coin changes. Native sign-in and live reward failures remain unverified; no Android build requested.
 - [x] Open Market refreshes on account updates without closing previews; 297 tests and compilation pass. Browser checks cover simulated cache updates, guest-owned equip, repeated notifications and exit/re-entry. Real-phone account restoration remains unverified; no Android build requested.
 - [x] Recover safely from damaged saved settings; 293 regression tests and compilation pass. Browser startup/reload checks preserve valid settings/IDs, coins, stars and equipped items; physical-phone verification remains pending. No Android build requested.
 - [x] Preview chat-focus silence verified in an iframe: silent startup, return-to-game playback and silence even with blur suppressed; 281 tests pass. Approved mix and native activity listeners unchanged; no phone build requested.

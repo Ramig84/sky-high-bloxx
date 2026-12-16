@@ -12,7 +12,8 @@
 - Read subdirectory AGENTS.md (e.g. src/game/AGENTS.md) before changing files there.
 - Validate saved settings and preserve valid IDs; use feature-detected settings.safeUUID for unusable device IDs, never for authentication or credentials.
 - Release progression/completion follows uninterrupted earned stars in levels.ts; separate testing map helpers bypass access only, never fabricate stars or completion.
-- Restore account UI from the SDK's persisted session, publish it before cloud progress requests, and defer auth-event sync outside callbacks; transient user-endpoint failures must not impersonate sign-out, while RLS continues to validate every private request.
+- Publish restored SDK sessions before cloud sync; defer auth-event requests outside callbacks. RLS validates private requests; transient failures never sign out, failed account rewards never use guest fallback, and failed sign-out never clears wallets.
+- Share retryable sign-in UI through useSignInFeedback; single-flight and cleanup.
 - Keep the standalone transition preview isolated from saved campaign progress and rewards, so visual reviews cannot unlock districts or pay coins.
 - Space Climb uses its own tested crane ramp; retain per-floor widths and fixed footing, refresh rules after collapse, and submit cumulative landings/peak with finished tickets separately from reward floors. Preload space art only for Endless; reviews never alter progress, campaign/legacy scores stay unchanged.
 - Recorded CDN audio uses one context in audio.ts; audioLifecycle gates foreground playback and web previews verify document focus with a lightweight fallback check, so host chat stays silent without changing native activity handling or the mix.

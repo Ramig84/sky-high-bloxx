@@ -87,7 +87,8 @@ export async function initNativeSignInReturn() {
   handle(launch?.url);
 }
 export async function signOut() {
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
   ++syncVersion;
   // Account coins stay in the account; the phone goes back to an empty guest wallet.
   localStorage.removeItem(WALLET_KEY); localStorage.removeItem(LOADOUT_KEY);
@@ -125,7 +126,9 @@ async function finishRunInner(ticket: Promise<string | null>, stats: { floors: n
 /** Signed-in weekly daily reward, paid by the server. */
 export async function claimGift(): Promise<DailyReward | null> {
   if (!signedIn) return null;
-  const { data } = await supabase.rpc("claim_daily_reward");
+  const { data, error } = await supabase.rpc("claim_daily_reward");
+  if (error) throw error;
+  if (!data) throw new Error("Daily reward could not be confirmed");
   await syncAccount();
   return data as DailyReward | null;
 }
@@ -134,12 +137,16 @@ export type MissionStatus = { kind: "perfects" | "floors" | "wins"; goal: number
 /** Signed-in daily missions: the server judges progress from the player's recorded runs. */
 export async function missionStatus(): Promise<MissionStatus[] | null> {
   if (!signedIn) return null;
-  const { data } = await supabase.rpc("mission_status");
+  const { data, error } = await supabase.rpc("mission_status");
+  if (error) throw error;
+  if (!data) throw new Error("Missions could not be loaded");
   return (data as MissionStatus[] | null) ?? null;
 }
 export async function claimMission(kind: MissionStatus["kind"]): Promise<MissionStatus | null> {
   if (!signedIn) return null;
-  const { data } = await supabase.rpc("claim_mission", { _kind: kind });
+  const { data, error } = await supabase.rpc("claim_mission", { _kind: kind });
+  if (error) throw error;
+  if (!data) throw new Error("Mission reward could not be confirmed");
   await syncAccount();
   return data as MissionStatus | null;
 }
