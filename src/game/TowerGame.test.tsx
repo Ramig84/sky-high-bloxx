@@ -23,6 +23,7 @@ let bounds: { width: number; height: number };
 let observers: (() => void)[];
 let draw: ReturnType<typeof vi.fn>;
 let translate: ReturnType<typeof vi.fn>;
+let fillText: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.clearAllMocks();
   callbacks = new Map(); id = 0; clock = 0; observers = [];
@@ -34,12 +35,13 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({
     ...bounds, x: 0, y: 0, top: 0, left: 0, bottom: bounds.height, right: bounds.width, toJSON: () => ({}),
   }));
-  draw = vi.fn(); translate = vi.fn();
-  const context = new Proxy({ globalAlpha: 1, drawImage: draw, translate }, {
+  draw = vi.fn(); translate = vi.fn(); fillText = vi.fn();
+  const context = new Proxy({ globalAlpha: 1, drawImage: draw, translate, fillText }, {
     get(target, key) {
       if (key in target) return Reflect.get(target, key);
-      if (key === "createLinearGradient" || key === "createRadialGradient") return () => ({ addColorStop: vi.fn() });
-      return vi.fn();
+      if (key === "createLinearGradient" || key === "createRadialGradient") return () => ({ addColorStop: () => {} });
+      // Only instrument calls asserted below; per-property mock creation retains thousands of frames.
+      return () => {};
     },
     set(target, key, value) { Reflect.set(target, key, value); return true; },
   });
@@ -54,6 +56,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function frame(ms: number) {
+  draw.mockClear(); translate.mockClear(); fillText.mockClear();
   clock += ms;
   const scheduled = [...callbacks.values()];
   callbacks.clear();
@@ -262,3 +265,32 @@ describe("first-time coaching in play", () => {
   });
 });
 
+
+
+describe("contact VFX integration", () => {
+  it("shows actual Perfect points, holds effects during pause and clears them on restart", () => {
+    Element.prototype.animate = vi.fn(() => ({ onfinish: null, cancel: vi.fn() })) as unknown as Element["animate"];
+    localStorage.setItem("bloxx-coach", JSON.stringify(["drop", "balance", "wind", "slide", "slip"]));
+    const view = game();
+    const s = state() as unknown as { phase: number; floors: unknown[]; score: number; combo: number; lives: number };
+    s.phase = Math.PI - 0.17; // deterministic centred landing, the actual tap and fall remain unchanged
+    fireEvent(view.container.querySelector(".game-viewport") as HTMLElement, new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    for (let i = 0; i < 150 && s.floors.length === 0; i++) frame(8);
+    expect(s.combo).toBe(1); expect(s.score).toBe(25); expect(s.lives).toBe(3);
+    frame(80);
+    expect(fillText.mock.calls.map(call => call[0])).toContain("Perfect ×1");
+    expect(fillText.mock.calls.map(call => call[0])).toContain("+25");
+    fireEvent.click(view.getByRole("button", { name: "Pause game" }));
+    frame(1000); expect(fillText).not.toHaveBeenCalled();
+    fireEvent.click(view.getByRole("button", { name: "Resume" }));
+    frame(16); frame(16);
+    expect(fillText.mock.calls.map(call => call[0])).toContain("Perfect ×1");
+    fireEvent.click(view.getByRole("button", { name: "Pause game" }));
+    fireEvent.click(view.getByRole("button", { name: "Restart" }));
+    fireEvent.click(view.getByRole("button", { name: "Restart level" }));
+    frame(16); frame(16);
+    expect(fillText.mock.calls.map(call => call[0])).not.toContain("Perfect ×1");
+    expect(s.score).toBe(25); // old run object was replaced, never mutated by presentation
+    expect((state() as unknown as { score: number }).score).toBe(0);
+  });
+});

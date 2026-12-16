@@ -85,7 +85,7 @@ export function endlessAssets(extras: string[] = []): ScreenAssets {
   const a = art(), t = isTablet();
   return {
     images: [coin, a.logoSrc, plaqueSrc, contactSrc, paperSrc, districtStreet("oldtown", t), a.cloudsSrc, a.sunsetSrc, a.spaceSrc, a.hookSrc, a.craneSrc, a.cloudSrc,
-      a.birdSrc, a.rainSrc, windSrc, windDirectionSrc, confettiSrc, dustSrc, roofSrc, ambientSrc, ...Object.values(atmosphereArtwork), ...Object.values(spiritArtwork), ...extras],
+      a.birdSrc, a.rainSrc, windSrc, windDirectionSrc, confettiSrc, dustSrc, windowGlowSrc, roofSrc, ambientSrc, ...Object.values(atmosphereArtwork), ...Object.values(spiritArtwork), ...extras],
     sounds: [...PLAY_SOUNDS, DISTRICT_MUSIC.oldtown, "tap"],
   };
 }
