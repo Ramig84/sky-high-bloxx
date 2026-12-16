@@ -5,6 +5,13 @@ const workflow = readFileSync(".github/workflows/android.yml", "utf8");
 const at = (text: string) => { const i = workflow.indexOf(text); expect(i, text).toBeGreaterThan(-1); return i; };
 
 describe("Android release workflow", () => {
+  it("uses first-release numbering from Gradle without replacing it with the build counter", () => {
+    const gradle = readFileSync("android/app/build.gradle", "utf8");
+    expect(gradle).toMatch(/^\s*versionCode 1\s*$/m);
+    expect(gradle).toMatch(/^\s*versionName "1\.0\.0"\s*$/m);
+    expect(workflow).not.toContain("github.run_number");
+    expect(workflow).not.toMatch(/sed[^\n]*version(?:Code|Name)/);
+  });
   it("starts only when run by hand", () => {
     const triggers = workflow.slice(at("\non:"), at("\nconcurrency:"));
     expect(triggers).toContain("workflow_dispatch:");
