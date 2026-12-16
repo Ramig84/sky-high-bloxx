@@ -14,7 +14,7 @@ vi.mock("./derivedArtwork", () => ({ starPainting: () => document.createElement(
 vi.mock("./account", () => ({ startRun: vi.fn(async () => null), finishRun: vi.fn(async () => 0) }));
 vi.mock("./audio", () => ({
   DISTRICT_MUSIC: { oldtown: "music" }, ambienceFor: () => [],
-  setAmbience: vi.fn(), setMusic: vi.fn(), sfx: vi.fn(async () => {}), unlockAudio: vi.fn(),
+  setAmbience: vi.fn(), setMusic: vi.fn(), sfx: vi.fn(async () => {}), unlockAudio: vi.fn(), duck: vi.fn(),
 }));
 vi.mock("./ads", () => ({ nativeAds: () => false, showNativeAd: vi.fn(async () => false) }));
 
@@ -123,9 +123,9 @@ describe("game renderer lifecycle", () => {
 
 describe("rain-slick landing", () => {
   // Rail Yard level 1: off-centre landings slip 3 px outward.
-  const SLIP = 3, FLOOR_Y = 509, CENTRE = 160;
+  const SLIP = 3, FLOOR_Y = 509;
   const floors = () => (state() as unknown as { floors: { x: number }[]; drop: unknown; lives: number }).floors;
-  const drawnFloorX = () => translate.mock.calls.filter(call => call[1] === FLOOR_Y).map(call => (call[0] as number) - CENTRE).at(-1);
+  const drawnFloorX = () => translate.mock.calls.filter(call => call[1] === FLOOR_Y).map(call => call[0] as number).at(-1);
   it("slides the drawn floor from touch-down to its judged position without moving the judged position", () => {
     let verified = false;
     // jsdom has no Web Animations; coin sprites are not under test here.
@@ -137,21 +137,26 @@ describe("rain-slick landing", () => {
       for (let i = 0; i < 120 && floors().length === 0 && (state() as unknown as { lives: number }).lives === 3; i++) frame(8);
       const landed = floors()[0]?.x;
       if (landed !== undefined && Math.abs(landed) > 8) {
-        const first = drawnFloorX();
-        expect(first).toBeDefined();
-        // Touch-down is drawn one slip short of the judged position, on the inner side.
-        expect(Math.abs(landed) - Math.abs(first ?? 0)).toBeGreaterThan(SLIP * 0.8);
-        expect(Math.abs(landed) - Math.abs(first ?? 0)).toBeLessThanOrEqual(SLIP);
-        let previous = first ?? 0;
+        // Drawn positions for the landing frame and the following 40 frames.
+        const drawn = [drawnFloorX() ?? NaN];
         for (let i = 0; i < 40; i++) {
           translate.mockClear(); frame(8);
-          const now = drawnFloorX() ?? previous;
-          expect(Math.abs(now - previous)).toBeLessThan(0.3); // never a visible jump
-          expect(Math.abs(now)).toBeGreaterThanOrEqual(Math.abs(previous) - 1e-9); // only outward
+          drawn.push(drawnFloorX() ?? NaN);
           expect(floors()[0]?.x).toBe(landed); // judged contact never moves
-          previous = now;
         }
-        expect(previous).toBeCloseTo(landed, 6);
+        // Once at rest the drawing sits on the judged position; that fixes the screen centre.
+        const centre = (drawn.at(-1) ?? NaN) - landed;
+        const offsets = drawn.map(x => x - centre - landed);
+        // Touch-down is drawn one slip short of the judged position, on the inner side.
+        expect(Math.abs(offsets[0] ?? 0)).toBeGreaterThan(SLIP * 0.8);
+        expect(Math.abs(offsets[0] ?? 0)).toBeLessThanOrEqual(SLIP);
+        expect(Math.sign(offsets[0] ?? 0)).toBe(-Math.sign(landed));
+        for (let i = 1; i < offsets.length; i++) {
+          const step = Math.abs((offsets[i] ?? 0) - (offsets[i - 1] ?? 0));
+          expect(step).toBeLessThan(0.3); // never a visible jump
+          expect(Math.abs(offsets[i] ?? 0)).toBeLessThanOrEqual(Math.abs(offsets[i - 1] ?? 0) + 1e-9); // only outward
+        }
+        expect(offsets.at(-1)).toBe(0);
         verified = true;
       }
       cleanup();
