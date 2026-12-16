@@ -52,8 +52,8 @@ export function retainInPlace<T>(items: T[], keep: (item: T) => boolean) {
   items.length = write;
 }
 
-/** Aerial perspective: the top two floors stay crisp, then floors soften toward the sky, ~30% by the screen bottom, capped at 0.36. */
+/** Aerial perspective: the top three floors stay crisp, then floors soften gently toward the sky, never past 15%. */
 export function towerHaze(floorsBelowTop: number): number {
-  if (floorsBelowTop <= 1) return 0;
-  return Math.min(0.36, (floorsBelowTop - 1) * 0.03);
+  if (floorsBelowTop <= 2) return 0;
+  return Math.min(0.15, (floorsBelowTop - 2) * 0.02);
 }

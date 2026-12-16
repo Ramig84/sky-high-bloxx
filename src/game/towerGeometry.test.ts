@@ -54,9 +54,14 @@ describe("allocation-free tower contacts", () => {
 
 import { towerHaze } from "./towerGeometry";
 describe("towerHaze", () => {
-  it("keeps the landing floor and the one under it fully crisp", () => { expect(towerHaze(0)).toBe(0); expect(towerHaze(1)).toBe(0); });
-  it("reaches about 30% by the screen bottom and never past 0.36", () => {
-    expect(towerHaze(11)).toBeCloseTo(0.30);
-    expect(towerHaze(200)).toBe(0.36);
+  it("keeps the top three floors fully crisp", () => { for (const n of [0, 1, 2]) expect(towerHaze(n)).toBe(0); });
+  it("softens gently below them and never past 15%", () => {
+    expect(towerHaze(3)).toBeCloseTo(0.02);
+    expect(towerHaze(9)).toBeCloseTo(0.14);
+    expect(towerHaze(11)).toBe(0.15);
+    expect(towerHaze(200)).toBe(0.15);
+  });
+  it("only ever deepens with distance from the top", () => {
+    for (let n = 0; n < 40; n++) expect(towerHaze(n + 1)).toBeGreaterThanOrEqual(towerHaze(n));
   });
 });
