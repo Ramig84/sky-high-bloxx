@@ -24,6 +24,7 @@ export type Database = {
           run_id: string | null
           score: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           floors: number
@@ -57,6 +58,7 @@ export type Database = {
           started_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           finished_at?: string | null
           floors?: number | null
@@ -90,6 +92,7 @@ export type Database = {
           kind: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string
           day: string
@@ -122,6 +125,7 @@ export type Database = {
           streak_day: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           block?: string
           coins?: number
@@ -169,6 +173,7 @@ export type Database = {
           score: number
           zone: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           floors: number
@@ -248,13 +253,13 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      claim_daily_gift: { Args: never; Returns: Json }
-      claim_daily_reward: { Args: never; Returns: Json }
-      claim_daily_streak: { Args: never; Returns: Json }
+      claim_daily_gift: { Args: Record<PropertyKey, never>; Returns: Json }
+      claim_daily_reward: { Args: Record<PropertyKey, never>; Returns: Json }
+      claim_daily_streak: { Args: Record<PropertyKey, never>; Returns: Json }
       claim_mission: { Args: { _kind: string }; Returns: Json }
       daily_level_for: { Args: { _day: string }; Returns: number }
       ensure_player_profile: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           block: string
           coins: number
@@ -314,7 +319,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      mission_status: { Args: never; Returns: Json }
+      mission_status: { Args: Record<PropertyKey, never>; Returns: Json }
       space_zone_for: { Args: { _floors: number }; Returns: number }
       start_game_run: {
         Args: { _level: number; _mode: string }
