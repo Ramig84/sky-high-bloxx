@@ -457,3 +457,36 @@ body { font-family: "Fredoka", system-ui, sans-serif; overscroll-behavior: none;
   .game-dialog { gap: 0.5rem; padding-block: 0.75rem; }
   .celebrate-heading h1, .celebrate-heading h2 { font-size: 1.5rem; }
 }
+
+/* First-time coaching tip: painted paper above the bottom counters, never in the stacking lane. */
+.coach-cue { position: absolute; left: 50%; bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 4.2rem); z-index: 20; display: flex; flex-direction: column; gap: 0.1rem; width: min(calc(100% - 1.5rem), 19rem); padding: 0.5rem 0.9rem 0.55rem; text-align: center; pointer-events: none; background: var(--hud-bg) url("./assets/painted-paper.webp") center / 100% 100%; color: var(--hud-fg); border: 1px solid var(--hud-edge); border-radius: 6px; box-shadow: 0 4px 14px var(--hud-shadow); transform: translateX(-50%); animation: coach-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+.coach-cue strong { font-size: 1.05rem; font-weight: 700; line-height: 1.2; color: var(--hud-accent); }
+.coach-cue span { font-size: 0.82rem; line-height: 1.25; font-weight: 500; }
+.coach-cue[data-leaving] { animation: coach-out 0.28s ease-in both; }
+@keyframes coach-in { from { opacity: 0; transform: translate(-50%, 14px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes coach-out { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, 8px); } }
+.tower-balance.coach-focus { box-shadow: 0 0 0 2px var(--hud-accent), 0 0 14px var(--plaque-glow); animation: coach-focus 0.9s ease-in-out infinite alternate; }
+@keyframes coach-focus { from { transform: scale(1); } to { transform: scale(1.05); } }
+@media (min-width: 600px) { .coach-cue { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 5.2rem); width: min(calc(100% - 2rem), 24rem); } .coach-cue strong { font-size: 1.3rem; } .coach-cue span { font-size: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .coach-cue, .coach-cue[data-leaving], .tower-balance.coach-focus, .guide-swing { animation: none; } }
+
+/* How to play: pictures are the game's own paintings on its painted sky. */
+.guide-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 1rem; background: color-mix(in oklab, var(--game-shell) 60%, transparent); }
+.guide-card { width: min(100%, 21rem); align-items: center; gap: 0.6rem; padding: 1rem 1.1rem; text-align: center; }
+.guide-art { position: relative; width: 100%; height: 10.5rem; overflow: hidden; border-radius: 6px; border: 1px solid var(--hud-edge); background-size: cover; background-position: 50% 30%; }
+.guide-body { min-height: 6.5rem; width: 100%; font-size: 0.92rem; line-height: 1.35; text-align: left; }
+.guide-body ul { display: flex; flex-direction: column; gap: 0.3rem; }
+.guide-stars li { display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; font-weight: 600; }
+.guide-stars svg { width: 1.4rem; height: 1.4rem; color: var(--combo); flex-shrink: 0; }
+.guide-tower { position: absolute; left: 50%; bottom: 0; width: 4.6rem; margin-left: -2.3rem; display: flex; flex-direction: column; transform-origin: 50% 100%; }
+.guide-floor { display: block; width: 100%; aspect-ratio: 420 / 250; }
+.guide-roof { display: block; width: 100%; margin-bottom: -1px; }
+.guide-crane { position: absolute; inset: 0; }
+.guide-beam { position: absolute; top: 0.5rem; left: -10%; width: 120%; max-width: none; }
+.guide-swing { position: absolute; top: 1.6rem; left: 50%; width: 5rem; margin-left: -2.5rem; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: home-swing 2.6s ease-in-out infinite alternate; }
+.guide-rope { width: 2px; height: 2.6rem; background: var(--plaque-ink); opacity: 0.8; }
+.guide-hook { width: 0.9rem; margin-top: -2px; }
+.guide-hung { width: 100%; aspect-ratio: 420 / 250; margin-top: -3px; }
+.guide-weather { position: absolute; inset: 0; }
+.guide-wind { position: absolute; top: 1.4rem; left: 50%; width: 9rem; height: 4.5rem; margin-left: -1rem; background-size: 600% 100%; background-position: 0 0; }
+.guide-falling { position: absolute; top: 4.6rem; left: 22%; width: 5rem; aspect-ratio: 420 / 250; transform: rotate(-7deg); }

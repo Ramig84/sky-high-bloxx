@@ -1,6 +1,6 @@
 import { LEVELS_PER_DISTRICT as TOUR_LPD, isDistrictUnlocked, loadStars } from "./levels";
 import React, { useEffect, useRef, useState } from "react";
-import { Star, Map as MapIcon, Volume2, VolumeX, Pause, Play, ArrowLeft, Heart, RotateCcw } from "lucide-react";
+import { Star, Map as MapIcon, Volume2, VolumeX, Pause, Play, ArrowLeft, Heart, RotateCcw, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import roofSrc from "@/assets/roof-cap.webp";
 import ambientSrc from "@/assets/ambient.webp";
@@ -48,6 +48,9 @@ import { diagPixelRatio, recordDraw, setDiag, subscribeDiag, tapCounter } from "
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import { TowerGeometry, visibleFloorRange, retainInPlace, towerHaze } from "./towerGeometry";
 import { subscribeActivity } from "./activity";
+import { leanCueOwed, loadCoachSeen, markCoachSeen, offerCue, startCues, type CoachCue as Cue } from "./coaching";
+import { CoachCue } from "./CoachCue";
+import { HowToPlay } from "./HowToPlay";
 
 const VH = 700; // logical height (zoomed back ~9% so the tower sits smaller and the scene breathes)
 const GROUND_SCREEN = 534; // screen y of plot at camera 0 (same relative height as before)
@@ -150,6 +153,17 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
     setResumingFromAd(true);
   };
   const finishAdCountdown = () => { clockReset.current++; adPaused.current = false; setResumingFromAd(false); };
+  // First-time tips: a waiting line of painted notes, driven only by discrete gameplay events.
+  const [cues, setCues] = useState<readonly Cue[]>([]);
+  const [dropReleased, setDropReleased] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const seenCues = useRef<Set<Cue> | null>(null);
+  const coach = useRef({
+    seen: () => (seenCues.current ??= loadCoachSeen()),
+    offer: (cue: Cue) => setCues(queue => offerCue(queue, cue, coach.current.seen())),
+    begin: (owed: Cue[]) => { for (const cue of owed) coach.current.offer(cue); },
+    done: (cue: Cue) => { coach.current.seen().add(cue); markCoachSeen(cue); setCues(queue => queue.filter(c => c !== cue)); },
+  });
   const runGeneration = useRef(0);
   const [hud, setHud] = useState<Hud>({ score: 0, floors: 0, lives: 3, combo: 0, best: 0, over: false, won: false, stars: 0, coins: 0, msg: "", msgKey: 0 });
   useEffect(() => {
@@ -226,6 +240,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
     api.current.mute = (m) => { isMuted = m; saveSettings({ ...loadSettings(), sound: !m }); setAmbience(m ? [] : ambienceFor(district.id, spec)); setMusic(!m, 0.22, DISTRICT_MUSIC[district.id]); };
     setAmbience(isMuted ? [] : ambienceFor(district.id, spec)); setMusic(!isMuted, 0.22, DISTRICT_MUSIC[district.id]);
     api.current.start = () => { unlockAudio(); isStarted = true; };
+    coach.current.begin(startCues(baseSpec, endless, coach.current.seen()));
     // Layered sky: world-anchored clouds at several depths, district visitors and birds.
     const dsky = DISTRICT_SKY[district.id];
     const field = cloudField();
@@ -399,9 +414,10 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       const dth = SWING * Math.cos(s.phase) * swingRate(level());
       s.drop = { x: h.x, y: h.y, vx: Math.cos(h.th) * ROPE * dth * 0.2, vy: 0, rot: -h.th };
       s.held = false;
+      setDropReleased(true);
       vibratePattern(hapticPattern("release"));
     };
-    api.current.restart = () => { clockReset.current++; manualPaused.current = false; setPauseView(null); setRewardFailed(false); runGeneration.current++; setScoreStatus("idle"); collector.current?.clear(); previewCoins = 0; setCredited(0); setHud(h => ({ ...h, coins: 0 })); if (coinCounter.current) coinCounter.current.textContent = "0"; if (coinLabel.current) coinLabel.current.textContent = "RUN COINS"; ticket = startRun(daily ? "daily" : endless ? "endless" : "city", levelIndex); setZone(0); setToNext(floorsToNextZone(0)); best0 = s.best; spec = baseSpec; bw = BW * spec.width; wind = freshWind(); windDir = wind.direction; hazards = freshSpaceHazards(); s = fresh(); publish(); };
+    api.current.restart = () => { clockReset.current++; manualPaused.current = false; setPauseView(null); setRewardFailed(false); runGeneration.current++; setScoreStatus("idle"); collector.current?.clear(); previewCoins = 0; setCredited(0); setHud(h => ({ ...h, coins: 0 })); if (coinCounter.current) coinCounter.current.textContent = "0"; if (coinLabel.current) coinLabel.current.textContent = "RUN COINS"; ticket = startRun(daily ? "daily" : endless ? "endless" : "city", levelIndex); setZone(0); setToNext(floorsToNextZone(0)); best0 = s.best; spec = baseSpec; bw = BW * spec.width; wind = freshWind(); windDir = wind.direction; hazards = freshSpaceHazards(); s = fresh(); publish(); coach.current.begin(startCues(baseSpec, endless, coach.current.seen())); };
 
     api.current.revive = () => { if (!s.over || s.won || endless) return; s.over = false; s.lives = 1; s.combo = 0; s.shake = 0; if (!s.drop) s.held = true; publish("EXTRA LIFE!"); };
 
@@ -614,6 +630,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       for (const pf of puffs) pf.age += dt;
       retainInPlace(puffs, pf => dustPose(pf.age) >= 0);
       if (balance.state === "danger" && lastBalance !== "danger") vibratePattern(hapticPattern("danger"));
+      if (leanCueOwed(lastBalance, balance.state)) coach.current.offer("balance");
       lastBalance = balance.state;
 
       // render
@@ -1056,6 +1073,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
     collector.current?.collect({ source: { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }, target, counter, from: Math.max(0, coins() - credited), to: coins() });
   }, [credited]);
 
+  const coachHeld = Boolean(pauseView || adPlacement || resumingFromAd || hud.over || guideOpen);
   return (
     <div className="fixed inset-0 flex justify-center overflow-hidden bg-game-shell select-none">
     <div className="game-viewport relative h-full overflow-hidden" onPointerDown={event => { if (event.isPrimary !== false && event.button === 0) api.current.tap(); }}>
@@ -1065,7 +1083,9 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
       <DiagnosticsPanel />
       {adPlacement && <AdPlaceholder placement={adPlacement} onClose={closeAd} onReward={adPlacement === "extra-life" || adPlacement === "continue" ? reviveAfterAd : undefined} />}
       {resumingFromAd && <AdResumeCountdown onComplete={finishAdCountdown} />}
-      <div ref={balancePanel} className={`tower-balance hud-pill${hud.over ? " invisible" : ""}`} data-state="stable">
+      {cues[0] && <CoachCue key={cues[0]} cue={cues[0]} held={coachHeld} released={dropReleased} onDone={coach.current.done} />}
+      {guideOpen && <HowToPlay onClose={() => setGuideOpen(false)} />}
+      <div ref={balancePanel} className={`tower-balance hud-pill${hud.over ? " invisible" : ""}${cues[0] === "balance" && !coachHeld ? " coach-focus" : ""}`} data-state="stable">
         <span className="hud-label">BALANCE</span>
         <meter ref={balanceMeter} aria-label="Tower instability" min={0} max={1} low={0.6} high={0.85} optimum={0} defaultValue={0} />
         <span ref={balanceLabel}>Stable</span>
@@ -1099,6 +1119,7 @@ export function TowerGame({ level: levelIndex, endless = false, daily = false, o
             <Button variant="ghost" className="plaque h-12 w-full rounded-none font-semibold" onClick={resume}><Play className="h-5 w-5" /> Resume</Button>
             <Button variant="ghost" className="paper-btn h-12 w-full" onClick={() => (hud.floors > 0 ? setPauseView("restart") : api.current.restart())}><RotateCcw className="h-5 w-5" /> Restart</Button>
             <Button variant="ghost" className="paper-btn h-12 w-full" onClick={() => { const m = !muted; setMuted(m); api.current.mute(m); }}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />} {muted ? "Sound off" : "Sound on"}</Button>
+            <Button variant="ghost" className="paper-btn h-12 w-full" onClick={() => setGuideOpen(true)}><BookOpen className="h-5 w-5" /> How to play</Button>
             <Button variant="ghost" className="paper-btn h-12 w-full" onClick={() => setPauseView("leave")}><ArrowLeft className="h-5 w-5" /> {endless || daily ? "Home" : "City map"}</Button>
           </>}
         </div>

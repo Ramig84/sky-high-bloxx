@@ -22,6 +22,7 @@ import { AdPlacementTests } from "./AdPlaceholder";
 import { deleteMyAccount } from "./account.functions";
 import { useSignInFeedback } from "./useSignInFeedback";
 import { useUtcDay } from "./useUtcDay";
+import { HowToPlay } from "./HowToPlay";
 
 type Panel = "home" | "leaderboard" | "settings" | "missions";
 
@@ -245,6 +246,7 @@ function SettingsPanel({ onBack, onReset }: { onBack: () => void; onReset: () =>
   const [s, setS] = useState<Settings>(loadSettings);
   const [confirm, setConfirm] = useState(false);
   const [accountError, setAccountError] = useState("");
+  const [guide, setGuide] = useState(false);
   const update = (p: Partial<Settings>) => { const n = { ...s, ...p }; setS(n); saveSettings(n); setMusic(true, 0.35, currentMusic()); };
   const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => (
     <Button variant="ghost" className="flex items-center justify-between rounded px-1 py-2 text-lg" onClick={() => set(!on)} aria-pressed={on}>
@@ -265,6 +267,8 @@ function SettingsPanel({ onBack, onReset }: { onBack: () => void; onReset: () =>
         <Slider aria-label="Sound effects volume" min={0} max={100} step={1} value={[s.sound ? Math.round(s.soundVolume * 100) : 0]} onValueChange={([v]) => update({ sound: true, soundVolume: (v ?? 0) / 100 })} onValueCommit={() => void sfx("drop", 0.55)} />
       </label>
       <Toggle label="Vibration" on={s.vibrate} set={v => update({ vibrate: v })} />
+      <Button variant="ghost" className="paper-btn" onClick={() => setGuide(true)}>How to play</Button>
+      {guide && <HowToPlay onClose={() => setGuide(false)} />}
       {isSignedIn() && <Button variant="ghost" className="paper-btn" onClick={() => { setAccountError(""); void signOut().then(onBack).catch(() => setAccountError("Couldn't sign out. Check your connection and try again.")); }}>Sign out</Button>}
       {accountError && <p role="alert" className="text-center text-sm">{accountError}</p>}
       {import.meta.env.DEV && <AdPlacementTests />}

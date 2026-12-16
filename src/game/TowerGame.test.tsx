@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TowerGame } from "./TowerGame";
 import { SPACE_ZONE_SKY } from "./spaceArtwork";
@@ -9,7 +9,7 @@ const images = vi.hoisted(() => ({ load: vi.fn((src: string) => {
   image.src = src;
   return image;
 }) }));
-vi.mock("./preload", () => ({ getImage: images.load }));
+vi.mock("./preload", () => ({ getImage: images.load, preload: vi.fn(async () => {}) }));
 vi.mock("./derivedArtwork", () => ({ starPainting: () => document.createElement("canvas") }));
 vi.mock("./account", () => ({ startRun: vi.fn(async () => null), finishRun: vi.fn(async () => 0) }));
 vi.mock("./audio", () => ({
@@ -164,6 +164,7 @@ describe("rain-slick landing", () => {
     // jsdom has no Web Animations; coin sprites are not under test here.
     Element.prototype.animate = vi.fn(() => ({ onfinish: null, cancel: vi.fn() })) as unknown as Element["animate"];
     for (let wait = 2; wait < 80 && !verified; wait += 3) {
+      localStorage.setItem("bloxx-coach", JSON.stringify(["drop", "balance", "wind", "slide", "slip"]));
       const view = render(<TowerGame level={60} onMap={vi.fn()} onComplete={vi.fn()} />);
       for (let i = 0; i < wait; i++) frame(16);
       fireEvent(view.container.querySelector(".game-viewport") as HTMLElement, new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
@@ -195,5 +196,69 @@ describe("rain-slick landing", () => {
       cleanup();
     }
     expect(verified).toBe(true);
+  }, 20_000); // replays up to 26 landings; a busy machine can exceed the default limit
+});
+
+describe("first-time coaching in play", () => {
+  const tap = (view: ReturnType<typeof render>) => fireEvent(view.container.querySelector(".game-viewport") as HTMLElement, new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+  const tip = (view: ReturnType<typeof render>) => view.container.querySelector(".coach-cue");
+  const seen = () => JSON.parse(localStorage.getItem("bloxx-coach") || "[]") as string[];
+  beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+  afterEach(() => vi.useRealTimers());
+
+  it("shows a new player the drop tip until the first release, then remembers it", () => {
+    const view = game();
+    expect(tip(view)?.textContent).toContain("Tap anywhere");
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(tip(view)?.textContent).toContain("Tap anywhere"); // waits for the player, never times out
+    expect(seen()).toEqual([]);
+    tap(view);
+    expect(state().held).toBe(false); // the tip never swallowed the tap
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(tip(view)).toBeNull();
+    expect(seen()).toEqual(["drop"]);
+  });
+  it("shows nothing to a player who has seen every tip", () => {
+    localStorage.setItem("bloxx-coach", JSON.stringify(["drop", "balance", "wind", "slide", "slip"]));
+    const view = render(<TowerGame level={60} onMap={vi.fn()} onComplete={vi.fn()} />);
+    expect(tip(view)).toBeNull();
+  });
+  it("introduces wind on the first windy level and keeps the tip readable through taps", () => {
+    localStorage.setItem("bloxx-coach", JSON.stringify(["drop"]));
+    const view = render(<TowerGame level={20} onMap={vi.fn()} onComplete={vi.fn()} />);
+    expect(tip(view)?.textContent).toContain("Wind ahead");
+    tap(view);
+    act(() => { vi.advanceTimersByTime(4_000); });
+    expect(tip(view)?.textContent).toContain("Wind ahead");
+    expect(seen()).toEqual(["drop"]);
+    act(() => { vi.advanceTimersByTime(1_100); }); // five seconds reached: the note starts leaving
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(tip(view)).toBeNull();
+    expect(seen()).toEqual(["drop", "wind"]);
+  });
+  it("holds a tip while the game is paused and never changes the simulation", () => {
+    localStorage.setItem("bloxx-coach", JSON.stringify(["drop"]));
+    const view = render(<TowerGame level={20} onMap={vi.fn()} onComplete={vi.fn()} />);
+    const before = { ...state() };
+    fireEvent.click(screen.getByRole("button", { name: "Pause game" }));
+    expect(tip(view)).toBeNull();
+    act(() => { vi.advanceTimersByTime(30_000); });
+    expect(seen()).toEqual(["drop"]); // not counted as read while hidden
+    expect(state().t).toBe(before.t);
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    expect(tip(view)?.textContent).toContain("Wind ahead");
+  });
+  it("opens the guide from the pause menu and returns to the same paused game", () => {
+    game();
+    fireEvent.click(screen.getByRole("button", { name: "Pause game" }));
+    fireEvent.click(screen.getByRole("button", { name: "How to play" }));
+    expect(screen.getByRole("dialog", { name: "How to play" })).toBeTruthy();
+    const t = state().t;
+    for (let i = 0; i < 5; i++) frame(16);
+    expect(state().t).toBe(t);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "How to play" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Game paused" })).toBeTruthy();
   });
 });
+
