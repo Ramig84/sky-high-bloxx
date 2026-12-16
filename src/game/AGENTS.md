@@ -1,4 +1,5 @@
 # Game rendering & motion rules
+- Home daily rewards, Tour labels and open missions share useUtcDay; catch up on focus/visibility/pageshow and clean up the midnight timer, so daily refresh never needs frame polling or grants rewards.
 - Keep motion calculations in the browser-safe game motion module with regression tests, so crane attachment and falling remain consistent across frame rates.
 - Keep weather trajectories in browser-safe weather logic and draw individual painted rain strokes rather than tiled overlays, so wind direction and frame-rate behavior stay consistent.
 - Judge equal-mass balance against rendered contact-overlap intervals and the fixed footing on every gameplay frame; capture each floor's landing bend so artwork and physics share coordinates without contact jumps.

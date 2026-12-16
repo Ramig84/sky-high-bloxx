@@ -21,11 +21,13 @@ import { MISSION_LABELS, claimGuestMission, missionProgress, missionsClaimed, mi
 import { AdPlacementTests } from "./AdPlaceholder";
 import { deleteMyAccount } from "./account.functions";
 import { useSignInFeedback } from "./useSignInFeedback";
+import { useUtcDay } from "./useUtcDay";
 
 type Panel = "home" | "leaderboard" | "settings" | "missions";
 
 export function HomeMenu({ onCampaign, onEndless, onDaily, onShop, onReset }: { onCampaign: () => void; onEndless: () => void; onDaily: () => void; onShop: () => void; onReset: () => void }) {
   const [panel, setPanel] = useState<Panel>("home");
+  const utcDay = useUtcDay();
   const [tablet] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 600px)").matches);
   const [, refresh] = useState(0);
   const [gift, setGift] = useState({ available: false, day: 1, reward: 0, crane: false });
@@ -61,7 +63,10 @@ export function HomeMenu({ onCampaign, onEndless, onDaily, onShop, onReset }: { 
     window.addEventListener(ACCOUNT_EVENT, on);
     return () => window.removeEventListener(ACCOUNT_EVENT, on);
   }, []);
-  useEffect(() => setGift(g => ({ ...g, available: giftAvailable(), day: nextRewardDay() })), []);
+  useEffect(() => {
+    setGift({ available: giftAvailable(), day: nextRewardDay(), reward: 0, crane: false });
+    setGiftError("");
+  }, [utcDay]);
   const art = tablet ? tabletArtwork : phoneArtwork;
   return (
     <div className="fixed inset-0 flex justify-center overflow-hidden bg-game-shell select-none">
@@ -79,10 +84,10 @@ export function HomeMenu({ onCampaign, onEndless, onDaily, onShop, onReset }: { 
         </div>
         <div className="absolute inset-0 flex flex-col items-center home-content gap-4 overflow-y-auto px-5 pb-8 pt-[max(3.75rem,calc(env(safe-area-inset-top)+3rem))]">
           <img src={art.logoSrc} alt="Sky Bloxx" className="home-logo w-72 drop-shadow-md" />
-          {panel === "home" && <MainButtons onCampaign={onCampaign} onEndless={onEndless} onDaily={onDaily} onShop={onShop} setPanel={setPanel} gift={gift} balance={balance} onGift={() => setShowMap(true)} />}
+          {panel === "home" && <MainButtons utcDay={utcDay} onCampaign={onCampaign} onEndless={onEndless} onDaily={onDaily} onShop={onShop} setPanel={setPanel} gift={gift} balance={balance} onGift={() => setShowMap(true)} />}
           {showMap && <RewardMap gift={gift} balance={balance} error={giftError} targetRef={rewardTarget} counterRef={rewardCounter} onClaim={claimGiftNow} onClose={() => { collector.current?.clear(); collecting.current = false; setBalance(coins()); setGiftError(""); setShowMap(false); }} />}
           <CoinCollector ref={collector} />
-          {panel === "missions" && <MissionsPanel collector={collector} onBack={() => { setBalance(coins()); setPanel("home"); }} />}
+          {panel === "missions" && <MissionsPanel utcDay={utcDay} collector={collector} onBack={() => { setBalance(coins()); setPanel("home"); }} />}
           {panel === "leaderboard" && <Leaderboard onBack={() => setPanel("home")} />}
           {panel === "settings" && <SettingsPanel onBack={() => setPanel("home")} onReset={onReset} />}
         </div>
@@ -95,16 +100,16 @@ const big = "plaque menu-plaque h-auto w-full justify-start gap-3 rounded-none t
 
 const small = "plaque h-14 rounded-none text-sm font-extrabold";
 
-function useTour() {
+function useTour(utcDay: number) {
   const [t, setT] = useState({ name: DISTRICTS[tourDistrict()]!.name, tomorrow: DISTRICTS[tomorrowDistrict()]!.name, preview: false });
-  useEffect(() => { const d = tourDistrict(); setT({ name: DISTRICTS[d]!.name, tomorrow: DISTRICTS[tomorrowDistrict()]!.name, preview: isPreview(d, loadStars()) }); }, []);
+  useEffect(() => { const d = tourDistrict(); setT({ name: DISTRICTS[d]!.name, tomorrow: DISTRICTS[tomorrowDistrict()]!.name, preview: isPreview(d, loadStars()) }); }, [utcDay]);
   return t;
 }
 
-function MainButtons({ onCampaign, onEndless, onDaily, onShop, setPanel, gift, balance, onGift }: { onCampaign: () => void; onEndless: () => void; onDaily: () => void; onShop: () => void; setPanel: (p: Panel) => void; gift: { available: boolean; day: number; reward: number; crane: boolean }; balance: number; onGift: () => void }) {
+function MainButtons({ utcDay, onCampaign, onEndless, onDaily, onShop, setPanel, gift, balance, onGift }: { utcDay: number; onCampaign: () => void; onEndless: () => void; onDaily: () => void; onShop: () => void; setPanel: (p: Panel) => void; gift: { available: boolean; day: number; reward: number; crane: boolean }; balance: number; onGift: () => void }) {
   const login = useSignInFeedback();
   const best = typeof window === "undefined" ? 0 : Number(localStorage.getItem(SPACE_BEST_KEY) || 0);
-  const tour = useTour();
+  const tour = useTour(utcDay);
   const label = gift.day === 7 ? "crane!" : `+${DAILY_REWARDS[gift.day - 1] ?? 100}`;
   return (
     <div className="home-buttons mt-auto flex w-full max-w-xs flex-col gap-2">
@@ -133,7 +138,7 @@ function MainButtons({ onCampaign, onEndless, onDaily, onShop, setPanel, gift, b
   );
 }
 
-function MissionsPanel({ collector, onBack }: { collector: RefObject<CoinCollectorHandle | null>; onBack: () => void }) {
+function MissionsPanel({ utcDay, collector, onBack }: { utcDay: number; collector: RefObject<CoinCollectorHandle | null>; onBack: () => void }) {
   const [rows, setRows] = useState<MissionStatus[]>([]);
   const [busy, setBusy] = useState<MissionKind | null>(null);
   const [error, setError] = useState("");
@@ -152,7 +157,7 @@ function MissionsPanel({ collector, onBack }: { collector: RefObject<CoinCollect
     const progress = missionProgress(), claimed = missionsClaimed();
     return missionsForDay().map(m => ({ kind: m.kind, goal: m.goal, reward: m.reward, progress: progress[m.kind], claimed: claimed.includes(m.kind) }));
   };
-  useEffect(load, []);
+  useEffect(load, [utcDay]);
   const claim = (kind: MissionKind, e: React.MouseEvent) => {
     if (busy) return;
     setBusy(kind);

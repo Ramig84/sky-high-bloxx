@@ -77,3 +77,52 @@ it("keeps failed mission claims retryable without paying coins", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Claim" }));
   await waitFor(() => expect(claimMission).toHaveBeenCalledTimes(2));
 });
+it("refreshes the open reward map and tour at midnight UTC without granting coins", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-15T23:59:59Z"));
+  localStorage.setItem("bloxx-gift", JSON.stringify({ day: "2026-10-15", count: 1 }));
+  try {
+    openHome();
+    expect(screen.getByText(/Today: Riverside/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Daily reward, day 1 of 7" }));
+    expect(screen.getByRole("button", { name: "Come back tomorrow" })).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(screen.getByRole("button", { name: "Claim day 2" })).toBeInTheDocument();
+    expect(screen.getByText(/Today: Rail Yard/)).toBeInTheDocument();
+    expect(localStorage.getItem("bloxx-coins")).toBe("42");
+  } finally { cleanup(); vi.useRealTimers(); }
+});
+
+it("catches up daily rewards after sleeping across several UTC days", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-15T12:00:00Z"));
+  localStorage.setItem("bloxx-gift", JSON.stringify({ day: "2026-10-15", count: 6 }));
+  try {
+    openHome();
+    vi.setSystemTime(new Date("2026-10-18T12:00:00Z"));
+    act(() => { window.dispatchEvent(new Event("pageshow")); });
+    fireEvent.click(screen.getByRole("button", { name: "Daily reward, day 1 of 7" }));
+    expect(screen.getByRole("button", { name: "Claim day 1" })).toBeInTheDocument();
+    expect(localStorage.getItem("bloxx-coins")).toBe("42");
+  } finally { cleanup(); vi.useRealTimers(); }
+});
+
+it("reloads open account missions once for the new UTC day", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-15T23:59:59Z"));
+  vi.mocked(isSignedIn).mockReturnValue(true);
+  vi.mocked(missionStatus)
+    .mockResolvedValueOnce([{ kind: "floors", goal: 40, reward: 150, progress: 40, claimed: true }])
+    .mockResolvedValueOnce([{ kind: "floors", goal: 70, reward: 250, progress: 0, claimed: false }]);
+  try {
+    openHome();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Missions" })); });
+    expect(screen.getByText("Build 40 floors")).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    expect(screen.getByText("Build 70 floors")).toBeInTheDocument();
+    expect(screen.getByLabelText("0 of 70")).toBeInTheDocument();
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    expect(missionStatus).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem("bloxx-coins")).toBe("42");
+  } finally { cleanup(); vi.useRealTimers(); }
+});
