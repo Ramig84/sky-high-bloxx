@@ -4,6 +4,19 @@ export const SETTINGS_EVENT = "bloxx-settings-change";
 export const volumeValue = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
 const KEY = "bloxx-settings";
 
+/** Device-local identifier only, never an authentication token or security credential. */
+export function safeUUID(): string {
+  const source = typeof crypto !== "undefined" ? crypto : undefined;
+  if (typeof source?.randomUUID === "function") return source.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof source?.getRandomValues === "function") source.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export function loadSettings(): Settings {
   let v: Partial<Settings> = {};
   try { v = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { /* ignore */ }
@@ -14,7 +27,7 @@ export function loadSettings(): Settings {
     soundVolume: volumeValue(v.soundVolume),
     musicVolume: volumeValue(v.musicVolume),
     vibrate: v.vibrate ?? true,
-    playerId: typeof v.playerId === "string" ? v.playerId : crypto.randomUUID(),
+    playerId: typeof v.playerId === "string" ? v.playerId : safeUUID(),
   };
   if (!v.playerId) saveSettings(s);
   return s;

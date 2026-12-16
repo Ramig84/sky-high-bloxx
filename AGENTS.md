@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Read subdirectory AGENTS.md (e.g. src/game/AGENTS.md) before changing files there.
+- Generate device-local player IDs through settings.safeUUID with feature-detected fallbacks; preserve saved IDs and never use the non-cryptographic fallback for authentication or credentials.
 - Release progression/completion follows uninterrupted earned stars in levels.ts; separate testing map helpers bypass access only, never fabricate stars or completion.
 - Restore account UI from the SDK's persisted session, publish it before cloud progress requests, and defer auth-event sync outside callbacks; transient user-endpoint failures must not impersonate sign-out, while RLS continues to validate every private request.
 - Keep the standalone transition preview isolated from saved campaign progress and rewards, so visual reviews cannot unlock districts or pay coins.
