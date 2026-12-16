@@ -6,12 +6,20 @@ from PIL import Image, ImageOps
 DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 
 
+def sky_colour(painting: Image.Image):
+    """Most common colour in the upper painting: the sky, even when a crane crosses the top edge."""
+    upper = painting.crop((0, 0, painting.width, round(painting.height * 0.4))).resize((64, 26))
+    palette = upper.quantize(4, method=Image.Quantize.MEDIANCUT)
+    index = max(palette.getcolors(), key=lambda entry: entry[0])[1]
+    return tuple(palette.getpalette()[index * 3:index * 3 + 3])
+
+
 def generate(master: Path, android: Path):
     painting = Image.open(master).convert("RGB")
     res = android / "app/src/main/res"
     if not res.is_dir():
         raise ValueError("Generate the Android platform before applying artwork")
-    background = painting.getpixel((painting.width // 2, 0))
+    background = sky_colour(painting)
     for density, scale in DENSITIES.items():
         target = res / f"mipmap-{density}"
         target.mkdir(parents=True, exist_ok=True)

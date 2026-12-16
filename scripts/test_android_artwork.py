@@ -25,6 +25,8 @@ class AndroidArtworkTests(unittest.TestCase):
                 self.assertNotIn('@drawable/ic_launcher_foreground', xml)
             with Image.open(res / "drawable/splash.png") as splash:
                 self.assertEqual(splash.size, (320, 480))
+                red, _, blue = splash.convert("RGB").getpixel((4, 4))
+                self.assertGreater(blue, red + 40, "launch screen surround must be the painted sky, not the crane")
                 self.assertGreater(len(splash.getcolors(320 * 480) or []), 100)
 
 
