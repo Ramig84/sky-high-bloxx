@@ -408,7 +408,7 @@ body { font-family: "Fredoka", system-ui, sans-serif; overscroll-behavior: none;
 .reward-preview-rope { position: absolute; top: 1.1rem; height: 1.4rem; width: 2px; left: 52%; background: var(--plaque-ink); }
 .reward-crane-scene .reward-preview-hook { position: absolute; top: 2.4rem; left: 47%; width: 10%; height: 1rem; }
 .reward-crane-scene .reward-preview-block { position: absolute; top: 3.3rem; left: 34%; width: 36%; height: 1.8rem; }
-@media (max-height: 720px) { .home-content { gap: 0.5rem; padding-bottom: 1rem; } .home-content .home-logo { width: 12rem; } .home-content .home-buttons { gap: 0.3rem; } .home-buttons .home-play { min-height: 4.2rem; font-size: 1.45rem; } .home-buttons .home-minor { min-height: 2.9rem; } .home-buttons .home-tool { min-height: 2.9rem; } }
+@media (max-height: 720px) { .home-content { gap: 0.5rem; padding-bottom: 1rem; } .home-content .home-logo { width: 12rem; } .home-content .home-buttons { gap: 0.3rem; } .home-buttons .home-play { width: 92%; align-self: center; font-size: 1.6rem; } .home-buttons .home-minor { width: 84%; min-height: 2.9rem; } .home-buttons .home-tour { min-height: 4rem; } .home-buttons .home-tool { min-height: 2.9rem; } }
 
 .space-next { position: absolute; top: calc(100% + 0.25rem); left: 50%; transform: translateX(-50%); white-space: nowrap; color: var(--plaque-ink); font-weight: 600; font-size: 0.75rem; opacity: 1; text-shadow: 0 0 3px var(--hud-bg), 0 1px 2px var(--hud-bg), 0 -1px 2px var(--hud-bg); }
 .game-status-bar { position: relative; }
@@ -453,7 +453,7 @@ body { font-family: "Fredoka", system-ui, sans-serif; overscroll-behavior: none;
 @media (max-height: 480px) {
   .home-content { padding-inline: 1rem; }
   .home-content .home-logo { width: 10rem; }
-  .home-buttons .home-play { min-height: 3.2rem; font-size: 1.2rem; }
+  .home-buttons .home-play { width: 70%; font-size: 1.2rem; }
   .home-buttons .home-minor { min-height: 2.75rem; }
   .home-buttons .home-tool { min-height: 2.75rem; }
   .game-dialog { gap: 0.5rem; padding-block: 0.75rem; }
@@ -462,12 +462,14 @@ body { font-family: "Fredoka", system-ui, sans-serif; overscroll-behavior: none;
 
 /* Home menu hierarchy: one dominant Play sign, two quieter mode signs, one row of paper tools.
    The sign painting is nine-sliced so its rivets and wood edge keep their shape at every size. */
-.home-buttons .home-mode.plaque { background: none !important; border: solid transparent !important; border-width: 0.95rem 1.3rem !important; border-image: url("./assets/ui-plaque.webp") 70 96 fill / 0.95rem 1.3rem stretch !important; padding: 0 0.35rem !important; }
-.home-buttons .home-play { position: relative; min-height: 5.4rem; font-size: 1.85rem; letter-spacing: 0.01em; border-width: 1.35rem 1.85rem !important; border-image-width: 1.35rem 1.85rem !important; }
-.home-buttons .home-play::after { content: ""; position: absolute; inset: -0.9rem -1.3rem; border-radius: 1.6rem; box-shadow: 0 0 20px 5px var(--plaque-glow); opacity: 0.25; pointer-events: none; animation: home-play-glow 2.4s ease-in-out infinite alternate; }
+.home-buttons .home-mode.plaque { padding: 0 1.5rem !important; }
+.home-buttons .home-play { position: relative; width: 100%; height: auto; aspect-ratio: 768 / 229; min-height: 0; font-size: 1.85rem; letter-spacing: 0.01em; }
+.home-buttons .home-play::after { content: ""; position: absolute; inset: 0.35rem 0.5rem; border-radius: 1.4rem; box-shadow: 0 0 20px 6px var(--plaque-glow); opacity: 0.2; pointer-events: none; animation: home-play-glow 2.4s ease-in-out infinite alternate; }
 @keyframes home-play-glow { to { opacity: 0.95; } }
+.home-buttons .home-tour.plaque { background-image: url("./assets/ui-plaque-wide.webp") !important; }
+.home-buttons .home-space.plaque { background-image: url("./assets/ui-plaque-long.webp") !important; }
 .home-buttons .home-minor { width: 90%; align-self: center; min-height: 3.3rem; font-size: 1.05rem; }
-.home-buttons .home-minor > span { margin-block: -0.3rem; }
+.home-buttons .home-tour { min-height: 4.6rem; padding-block: 0.55rem !important; }
 .home-sub { font-size: 0.72rem; font-weight: 700; opacity: 0.85; }
 .home-tag { border: 1px solid currentColor; border-radius: 999px; padding: 0.05rem 0.45rem; font-size: 0.68rem; font-weight: 800; }
 .home-tools { margin-top: 0.15rem; }

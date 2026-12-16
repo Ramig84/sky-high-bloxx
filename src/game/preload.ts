@@ -7,6 +7,8 @@ import windowGlowSrc from "@/assets/window-glow.webp";
 import windSrc from "@/assets/wind-poses.webp";
 import windDirectionSrc from "@/assets/wind-cue-soft.webp";
 import plaqueSrc from "@/assets/ui-plaque.webp";
+import plaqueWideSrc from "@/assets/ui-plaque-wide.webp";
+import plaqueLongSrc from "@/assets/ui-plaque-long.webp";
 import contactSrc from "@/assets/painted-ground-contact.webp";
 import footingSrc from "@/assets/storybook-footing.webp";
 import paperSrc from "@/assets/painted-paper.webp";
@@ -62,7 +64,7 @@ const PLAY_SOUNDS: Sound[] = ["drop", "perfect", "miss", "release", "collapse", 
 
 export function homeAssets(): ScreenAssets {
   const a = art();
-  return { images: [atmosphereArtwork.cloud, craneSource("weekly"), coin, paperSrc, districtStreet("oldtown", isTablet()), a.cloudSrc, a.birdSrc, a.hookSrc, a.b1, a.logoSrc, plaqueSrc], sounds: UI_SOUNDS };
+  return { images: [atmosphereArtwork.cloud, craneSource("weekly"), coin, paperSrc, districtStreet("oldtown", isTablet()), a.cloudSrc, a.birdSrc, a.hookSrc, a.b1, a.logoSrc, plaqueSrc, plaqueWideSrc, plaqueLongSrc], sounds: UI_SOUNDS };
 }
 export function mapAssets(): ScreenAssets {
   const a = art(), t = isTablet();

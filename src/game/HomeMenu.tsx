@@ -122,8 +122,8 @@ function MainButtons({ utcDay, onCampaign, onEndless, onDaily, onShop, setPanel,
         </Button>
       </div>
       <Button variant="ghost" className={`${mode} home-play justify-center`} onClick={onCampaign}><MapIcon className="h-7 w-7 shrink-0" /> Play city</Button>
-      <Button variant="ghost" className={`${mode} home-minor justify-start whitespace-normal`} onClick={onDaily}><CalendarDays className="h-5 w-5 shrink-0" /><span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left leading-tight"><span className="flex w-full items-center justify-between gap-2">District tour<span className="home-tag shrink-0">3× coins</span></span><span className="home-sub">Today: {tour.name}{tour.preview ? " preview" : ""} · Next: {tour.tomorrow}</span></span></Button>
-      <Button variant="ghost" className={`${mode} home-minor justify-start`} onClick={onEndless}><InfinityIcon className="h-5 w-5 shrink-0" /> Space Climb<span className="home-sub ml-auto">{best > 0 ? `best ${best.toLocaleString()}` : "new"}</span></Button>
+      <Button variant="ghost" className={`${mode} home-minor home-tour justify-start whitespace-normal`} onClick={onDaily}><CalendarDays className="h-5 w-5 shrink-0" /><span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left leading-tight"><span className="flex w-full items-center justify-between gap-2">District tour<span className="home-tag shrink-0">3× coins</span></span><span className="home-sub">Today: {tour.name}{tour.preview ? " preview" : ""}</span><span className="home-sub">Next: {tour.tomorrow}</span></span></Button>
+      <Button variant="ghost" className={`${mode} home-minor home-space justify-start`} onClick={onEndless}><InfinityIcon className="h-5 w-5 shrink-0" /> Space Climb<span className="home-sub ml-auto">{best > 0 ? `best ${best.toLocaleString()}` : "new"}</span></Button>
       <div className="home-tools grid grid-cols-4 gap-1.5">
         <Button variant="ghost" className={tool} onClick={() => setPanel("missions")}><ScrollText /> Missions</Button>
         <Button variant="ghost" className={tool} onClick={onShop}><Store /> Market</Button>
